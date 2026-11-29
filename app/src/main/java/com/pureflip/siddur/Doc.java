@@ -49,6 +49,7 @@ final class Doc {
         final int level;
         final String plain;
         int section = -1;
+        boolean note;
         final CharSequence text;
 
         Item(boolean z, int i, String[] strArr, CharSequence charSequence, String str) {
@@ -86,9 +87,36 @@ final class Doc {
         this.sectionCount = Math.max(1, i + 1);
     }
 
+    /** Inclusive-from, exclusive-to range of a heading whose cond contains {@code cond}, or null. */
+    static int[] sectionRange(Doc d, String cond) {
+        if (d == null || cond == null) {
+            return null;
+        }
+        int from = -1;
+        int level = 1;
+        for (int i = 0; i < d.items.size(); i++) {
+            Item item = d.items.get(i);
+            if (from < 0) {
+                if (item.heading && item.cond != null) {
+                    for (String c : item.cond) {
+                        if (cond.equals(c)) {
+                            from = i;
+                            level = item.level;
+                            break;
+                        }
+                    }
+                }
+            } else if (item.heading && item.level <= level) {
+                return new int[] {from, i};
+            }
+        }
+        return from >= 0 ? new int[] {from, d.items.size()} : null;
+    }
+
     static final class FaceSpan extends MetricAffectingSpan {
         final Typeface tf;
 
+        /** Null {@code tf} means "the current tefillah bold face", so a font change applies without re-parsing. */
         FaceSpan(Typeface typeface) {
             this.tf = typeface;
         }
@@ -104,7 +132,10 @@ final class Doc {
         }
 
         private void apply(Paint paint) {
-            paint.setTypeface(this.tf);
+            Typeface face = this.tf != null ? this.tf : Ui.readingBold();
+            if (face != null) {
+                paint.setTypeface(face);
+            }
             paint.setFakeBoldText(false);
         }
     }
@@ -125,9 +156,7 @@ final class Doc {
                 int spanStart = spannableStringBuilder.getSpanStart(styleSpan);
                 int spanEnd = spannableStringBuilder.getSpanEnd(styleSpan);
                 spannableStringBuilder.removeSpan(styleSpan);
-                if (Ui.frankBold != null) {
-                    spannableStringBuilder.setSpan(new FaceSpan(Ui.frankBold), spanStart, spanEnd, 33);
-                }
+                spannableStringBuilder.setSpan(new FaceSpan(null), spanStart, spanEnd, 33);
             }
         }
         int length = spannableStringBuilder.length();
@@ -209,7 +238,7 @@ final class Doc {
                     int start = openAt[k];
                     depth--;
                     if (start != sb.length()) {
-                        Object span = kind == 0 ? (Ui.frankBold != null ? new FaceSpan(Ui.frankBold) : null)
+                        Object span = kind == 0 ? new FaceSpan(null)
                                 : new RelativeSizeSpan(kind == 1 ? 0.8f : 1.25f);
                         if (span != null) {
                             sb.setSpan(span, start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -260,7 +289,10 @@ final class Doc {
                         String str2 = split[3];
                         arrayList.add(new Item(true, parseInt, split2, str2, str2));
                     } else if (split[0].equals("P") && split.length >= 3) {
-                        arrayList.add(new Item(false, 0, split[1].isEmpty() ? null : split[1].split(","), html(split[2]), null));
+                        Item pi = new Item(false, 0, split[1].isEmpty() ? null : split[1].split(","), html(split[2]), null);
+                        String pt = split[2].trim();
+                        pi.note = pt.startsWith("<small>") && pt.endsWith("</small>") && pt.indexOf("</small>") == pt.length() - 8;
+                        arrayList.add(pi);
                     }
                 }
             } else {

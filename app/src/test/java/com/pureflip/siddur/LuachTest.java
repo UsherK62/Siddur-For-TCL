@@ -28,12 +28,17 @@ public class LuachTest {
     @Test
     public void currentTefillahFollowsTheDay() {
         // 23 Nov 2026 in Brooklyn: alos ~5:20, chatzos ~11:45, sunset ~16:30 (EST).
-        assertEquals(Luach.MAARIV, brooklyn(4, 0, false).nowTefillah());
+        // 4 AM is still before alos, so Now has already switched to Shema al Hamitah.
+        assertEquals(Names.SHEMA, brooklyn(4, 0, false).nowTefillah());
         assertEquals(Luach.SHACHARIS, brooklyn(8, 0, false).nowTefillah());
         assertEquals(Luach.SHACHARIS, brooklyn(11, 30, false).nowTefillah());
         assertEquals(Luach.MINCHA, brooklyn(12, 30, false).nowTefillah());
         assertEquals(Luach.MINCHA, brooklyn(16, 0, false).nowTefillah());
-        assertEquals(Luach.MAARIV, brooklyn(17, 0, false).nowTefillah());
+        assertEquals(Luach.MAARIV, brooklyn(17, 0, false).nowTefillah()); // 5 PM, still Maariv (before 9 PM)
+        assertEquals(Names.SHEMA, brooklyn(21, 0, false).nowTefillah());
+        assertFalse(brooklyn(17, 0, false).isBedtime());
+        assertTrue(brooklyn(21, 0, false).isBedtime());
+        assertTrue(brooklyn(4, 0, false).isBedtime());
     }
 
     @Test

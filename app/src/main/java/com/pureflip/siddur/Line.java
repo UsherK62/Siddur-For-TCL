@@ -9,10 +9,10 @@ import android.view.View;
 import android.widget.TextView;
 
 /**
- * A one-line label. A text that doesn't fit ends in "…" at rest. While its row is focused (selected) it
- * scrolls so the whole text can be read: it waits a moment showing the "…" version, glides to the end,
- * holds, and starts over. {@link #always()} keeps it scrolling whether focused or not (the Now card).
- * Text that fits never moves. Hebrew starts on the right and glides the other way.
+ * A one-line label. A text that doesn't fit marquees so the whole string can be read: it waits a
+ * moment, glides to the end, holds, and starts over. {@link #always()} keeps it scrolling whether
+ * focused or not. At rest (offset 0) an overflowing line shows the start plus an ellipsis, so it
+ * is obvious the name continues. Text that fits never moves or ellipsizes.
  */
 final class Line extends TextView {
     private boolean always;
@@ -49,6 +49,13 @@ final class Line extends TextView {
 
     float scrollOffset() {
         return this.marquee == null ? 0.0f : this.marquee.offset();
+    }
+
+    /** Tests / screenshots: jump back to the rest frame (start of the text visible). */
+    void snapToRest() {
+        if (this.marquee != null) {
+            this.marquee.snapToRest();
+        }
     }
 
     @Override
@@ -98,9 +105,8 @@ final class Line extends TextView {
         if (this.marquee == null) {
             return;
         }
-        this.avail = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
-        this.textW = getPaint().measureText(getText().toString());
-        boolean want = this.active && isAttachedToWindow() && this.avail > 0 && this.textW > this.avail + 0.5f;
+        measureText();
+        boolean want = this.active && isAttachedToWindow() && overflows();
         if (want) {
             this.marquee.start(this.textW - this.avail);
         } else {
@@ -114,6 +120,30 @@ final class Line extends TextView {
         }
     }
 
+    private void measureText() {
+        int pad = getCompoundPaddingLeft() + getCompoundPaddingRight();
+        this.avail = getWidth() - pad;
+        Layout l = getLayout();
+        if (l != null && l.getWidth() > 0) {
+            this.avail = Math.min(this.avail, l.getWidth());
+        }
+        this.textW = getPaint().measureText(getText().toString());
+        // If TextView ellipsizes even when measureText is close, keep a real extra width so we marquee.
+        if (l != null && l.getLineCount() > 0 && l.getEllipsisCount(0) > 0
+                && this.avail > 0 && this.textW <= this.avail + 0.5f) {
+            this.textW = this.avail + Math.max(1.0f, getTextSize() * 2.0f);
+        }
+    }
+
+    private boolean overflows() {
+        measureText();
+        if (this.avail > 0 && this.textW > this.avail + 0.5f) {
+            return true;
+        }
+        Layout l = getLayout();
+        return l != null && l.getLineCount() > 0 && l.getEllipsisCount(0) > 0;
+    }
+
     private boolean rtlText() {
         Layout l = getLayout();
         if (l != null && l.getLineCount() > 0) {
@@ -125,8 +155,12 @@ final class Line extends TextView {
     @Override
     protected void onDraw(Canvas c) {
         float offset = scrollOffset();
-        if (!scrolling() || offset <= 0.0f) {
-            super.onDraw(c); // at rest: the normal "…" text
+        boolean overflow = overflows();
+        // At rest, or when this line does not marquee, use the normal TextView so an overflowing
+        // name shows its start plus "…" — it must not look like the name ended. While the
+        // marquee is moving, draw the full string at the current offset.
+        if (!overflow || !this.active || offset <= 0.5f) {
+            super.onDraw(c);
             return;
         }
         int left = getCompoundPaddingLeft();

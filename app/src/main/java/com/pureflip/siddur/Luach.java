@@ -3,6 +3,7 @@ package com.pureflip.siddur;
 import com.kosherjava.zmanim.ComprehensiveZmanimCalendar;
 import com.kosherjava.zmanim.hebrewcalendar.HebrewDateFormatter;
 import com.kosherjava.zmanim.hebrewcalendar.JewishCalendar;
+import com.kosherjava.zmanim.hebrewcalendar.JewishDate;
 import com.kosherjava.zmanim.hebrewcalendar.TefilaRules;
 import com.kosherjava.zmanim.util.GeoLocation;
 import java.time.Instant;
@@ -20,6 +21,8 @@ final class Luach {
     final Cities.City city;
     final boolean israel;
     final ZonedDateTime now;
+    /** Tests only: when set, {@link #current} uses this instant (converted to the city's zone). */
+    static ZonedDateTime clockOverride;
 
     Luach(Cities.City city, boolean z, ZonedDateTime zonedDateTime) {
         this.city = city;
@@ -35,7 +38,9 @@ final class Luach {
         } catch (Exception unused) {
             systemDefault = ZoneId.systemDefault();
         }
-        return new Luach(of, prefs.israel(), ZonedDateTime.now(systemDefault));
+        ZonedDateTime now = clockOverride != null ? clockOverride.withZoneSameInstant(systemDefault)
+                : ZonedDateTime.now(systemDefault);
+        return new Luach(of, prefs.israel(), now);
     }
 
     private ComprehensiveZmanimCalendar zc(LocalDate localDate) {
@@ -48,7 +53,22 @@ final class Luach {
         return instant != null && zonedDateTime.toInstant().isBefore(instant);
     }
 
+    /**
+     * Home "Now" card: Shacharis / Mincha / Maariv as before, then Shema al Hamitah at night.
+     * Night starts at the later of 30 minutes after tzeis (8.5°) and 9:00 PM local, and runs until
+     * alos (72 minutes). If zmanim are missing, 9:00 PM to 4:00 AM local.
+     * Returns an index into {@link Names#HOME_ID}.
+     */
     int nowTefillah() {
+        int slot = dailySlot();
+        if (slot == MAARIV && isBedtime()) {
+            return Names.SHEMA;
+        }
+        return slot;
+    }
+
+    /** 0 Shacharis, 1 Mincha, 2 Maariv — the three daily tefillos, ignoring bedtime Shema. */
+    int dailySlot() {
         ComprehensiveZmanimCalendar zc = zc(this.now.toLocalDate());
         Instant alos72Minutes = zc.getAlos72Minutes();
         Instant chatzosHayom = zc.getChatzosHayom();
@@ -67,6 +87,38 @@ final class Luach {
             return hour < 18 ? 1 : 2;
         }
         return 0;
+    }
+
+    /** True from the later of (tzeis + 30 minutes) and 9:00 PM, until alos. */
+    boolean isBedtime() {
+        java.time.LocalDate day = this.now.toLocalDate();
+        Instant nowInst = this.now.toInstant();
+        Instant alosToday = zc(day).getAlos72Minutes();
+        if (alosToday != null && nowInst.isBefore(alosToday)) {
+            Instant startY = bedtimeStart(day.minusDays(1));
+            return startY == null || !nowInst.isBefore(startY);
+        }
+        Instant start = bedtimeStart(day);
+        return start != null && !nowInst.isBefore(start);
+    }
+
+    private Instant bedtimeStart(java.time.LocalDate day) {
+        ComprehensiveZmanimCalendar z = zc(day);
+        Instant tzeis = z.getTzaisGeonim8Point5Degrees();
+        Instant fromZman = null;
+        if (tzeis != null) {
+            fromZman = tzeis.plusSeconds(30 * 60);
+        } else {
+            Instant sunset = z.getSunset();
+            if (sunset != null) {
+                fromZman = sunset.plusSeconds(90 * 60);
+            }
+        }
+        Instant nine = day.atTime(21, 0).atZone(this.now.getZone()).toInstant();
+        if (fromZman == null) {
+            return nine;
+        }
+        return fromZman.isAfter(nine) ? fromZman : nine;
     }
 
     JewishCalendar hebrewToday() {
@@ -111,6 +163,10 @@ final class Luach {
     }
 
     Set<String> active(String str) {
+        return active(str, null);
+    }
+
+    Set<String> active(String str, String nusach) {
         int i = "shacharis".equals(str) ? 0 : "mincha".equals(str) ? 1 : "maariv".equals(str) ? 2 : -1;
         JewishCalendar dayFor = dayFor(i);
         TefilaRules tefilaRules = new TefilaRules();
@@ -173,6 +229,7 @@ final class Luach {
         }
         if (dayFor.getDayOfOmer() > 0) {
             hashSet.add("omer");
+            hashSet.add("omer" + dayFor.getDayOfOmer());
         }
         if (i == 2 && dayOfWeek == 1) {
             hashSet.add("motsh");
@@ -185,11 +242,129 @@ final class Luach {
         if (jewishMonth == 6 || (jewishMonth == 7 && jewishDayOfMonth <= 21)) {
             hashSet.add("ledavid");
         }
+        if (isLavanaDue(nusach)) {
+            hashSet.add("levana");
+        }
+        addHallelTags(hashSet, dayFor, nusach);
         return hashSet;
     }
 
+    /** True when hebrewToday() (rolls at tzeis) is inside the monthly Kiddush Levana window, at any hour. */
+    boolean isLavanaDue() {
+        return isLavanaDue(null);
+    }
+
+    boolean isLavanaDue(String nusach) {
+        JewishCalendar day = hebrewToday();
+        if (levanaRestricted(day)) {
+            return false;
+        }
+        boolean late7 = "ari".equals(nusach) || "sefard".equals(nusach);
+        java.time.Instant start = late7 ? day.getTchilasZmanKidushLevana7Days() : day.getTchilasZmanKidushLevana3Days();
+        java.time.Instant end = day.getSofZmanKidushLevanaBetweenMoldos();
+        java.time.Instant nowInst = this.now.toInstant();
+        return start != null && end != null && !nowInst.isBefore(start) && nowInst.isBefore(end);
+    }
+
+    /** Nine Days until after Tisha B'Av (including a nidche fast), and Tishrei until after Yom Kippur. */
+    static boolean levanaRestricted(JewishCalendar day) {
+        if (day.getJewishMonth() == JewishDate.AV && (day.getJewishDayOfMonth() <= 9 || day.isTishaBav())) {
+            return true;
+        }
+        return day.getJewishMonth() == JewishDate.TISHREI && day.getJewishDayOfMonth() <= 10;
+    }
+
+    boolean isOmerDue() {
+        return dayFor(MAARIV).getDayOfOmer() > 0;
+    }
+
+    int omerDay() {
+        return Math.max(0, dayFor(MAARIV).getDayOfOmer());
+    }
+
+    /** For Home to rebuild when the Hebrew day or due cards change. */
+    String seasonSignature(String nusach) {
+        JewishCalendar d = hebrewToday();
+        return d.getJewishYear() + "/" + d.getJewishMonth() + "/" + d.getJewishDayOfMonth()
+                + "|o" + (isOmerDue() ? omerDay() : 0)
+                + "|l" + (isLavanaDue(nusach) ? 1 : 0);
+    }
+
+    /**
+     * Hallel is in Shacharis on Hallel days (time of day does not matter).
+     * Whole vs half follows each nusach's own siddur, not a general rule.
+     * Edot marks skipped pesukim but does not list which days are whole, so we do not add hallelw.
+     */
+    private static void addHallelTags(Set<String> tags, JewishCalendar day, String nusach) {
+        if (!isHallelDay(day)) {
+            return;
+        }
+        if (nusach != null && !Names.hasHallel(nusach)) {
+            return;
+        }
+        tags.add("hallel");
+        boolean whole = ("ashkenaz".equals(nusach) && isAshkenazWholeHallel(day))
+                || ("sefard".equals(nusach) && isSefardWholeHallel(day));
+        if (whole) {
+            tags.add("hallelw");
+        } else if ("ashkenaz".equals(nusach) || "sefard".equals(nusach)) {
+            tags.add("hallelh");
+        }
+    }
+
+    static boolean isHallelDay(JewishCalendar day) {
+        return day.isRoshChodesh() || day.isChanukah()
+                || day.isPesach() || day.isCholHamoedPesach()
+                || day.isSuccos() || day.isCholHamoedSuccos()
+                || day.isShavuos() || day.isShminiAtzeres() || day.isSimchasTorah();
+    }
+
+    /** Metsudah: skip 115/116 first halves on Rosh Chodesh and Chol Hamoed Pesach only. */
+    static boolean isAshkenazWholeHallel(JewishCalendar day) {
+        if (day.isRoshChodesh() && !day.isChanukah()) {
+            return false;
+        }
+        return !day.isCholHamoedPesach();
+    }
+
+    /**
+     * Torat Emet 357: whole on first days of Pesach, Shavuos, all of Succos including Shmini Atzeres, and Chanukah.
+     * Half on Rosh Chodesh, Chol Hamoed Pesach, and the last two days of Pesach.
+     */
+    static boolean isSefardWholeHallel(JewishCalendar day) {
+        if (day.isRoshChodesh() && !day.isChanukah()) {
+            return false;
+        }
+        if (day.isCholHamoedPesach()) {
+            return false;
+        }
+        if (isLastDaysOfPesach(day)) {
+            return false;
+        }
+        return isHallelDay(day);
+    }
+
+    /** Last two days of Pesach (21–22 Nissan in chu"l; 21 in Eretz Yisrael). */
+    static boolean isLastDaysOfPesach(JewishCalendar day) {
+        if (day.getJewishMonth() != JewishDate.NISSAN) {
+            return false;
+        }
+        int d = day.getJewishDayOfMonth();
+        if (day.getInIsrael()) {
+            return d == 21 && day.isPesach() && day.isYomTovAssurBemelacha();
+        }
+        return (d == 21 || d == 22) && day.isPesach() && day.isYomTovAssurBemelacha();
+    }
+
     String insertions(int i) {
-        Set<String> active = active(i == 0 ? "shacharis" : i == 1 ? "mincha" : "maariv");
+        return insertions(i, null);
+    }
+
+    String insertions(int i, String nusach) {
+        if (!Names.isDailyTefillah(i)) {
+            return "";
+        }
+        Set<String> active = active(i == 0 ? "shacharis" : i == 1 ? "mincha" : "maariv", nusach);
         JewishCalendar dayFor = dayFor(i);
         ArrayList arrayList = new ArrayList<>();
         arrayList.add(active.contains("winter") ? "משיב הרוח" : "מוריד הטל");
@@ -213,6 +388,15 @@ final class Luach {
         }
         if (i == 2 && dayFor.getDayOfOmer() > 0) {
             arrayList.add("ספירת העומר " + Ui.gem(dayFor.getDayOfOmer()));
+        }
+        if (i == 0 && active.contains("hallel")) {
+            if ("edot".equals(nusach)) {
+                arrayList.add("הלל");
+            } else if (active.contains("hallelw")) {
+                arrayList.add("הלל שלם");
+            } else {
+                arrayList.add("חצי הלל");
+            }
         }
         StringBuilder sb = new StringBuilder();
         for (int i2 = 0; i2 < arrayList.size(); i2++) {

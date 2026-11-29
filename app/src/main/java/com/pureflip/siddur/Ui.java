@@ -19,6 +19,11 @@ final class Ui {
     static final int WRAP = -2;
     static Typeface frank;
     static Typeface frankBold;
+    static Typeface vilna;
+    static Typeface vilnaBold;
+    static Typeface david;
+    static Typeface davidBold;
+    private static String readingId = "frank";
     static Typeface plex;
     static Typeface plexBold;
     static Typeface plexSemi;
@@ -81,6 +86,55 @@ final class Ui {
             heebo700 = Typeface.createFromAsset(assets, "fonts/heebo700.ttf");
             settingsFonts = true;
         }
+    }
+
+    /** Tefillah typeface chosen in Settings. Default is Frank Ruhl Libre. */
+    static void setReadingFont(String id) {
+        if (id == null || id.isEmpty()) {
+            id = "frank";
+        }
+        readingId = id;
+    }
+
+    static String readingFontId() {
+        return readingId;
+    }
+
+    static Typeface reading() {
+        return "vilna".equals(readingId) ? vilna() : "david".equals(readingId) ? david() : frank;
+    }
+
+    static Typeface readingBold() {
+        Typeface t = "vilna".equals(readingId) ? vilnaBold() : "david".equals(readingId) ? davidBold() : frankBold;
+        return t != null ? t : frankBold;
+    }
+
+    private static Typeface vilna() {
+        if (vilna == null && assets != null) {
+            vilna = Typeface.createFromAsset(assets, "fonts/vilna_regular.ttf");
+        }
+        return vilna != null ? vilna : frank;
+    }
+
+    private static Typeface vilnaBold() {
+        if (vilnaBold == null && assets != null) {
+            vilnaBold = Typeface.createFromAsset(assets, "fonts/vilna_bold.ttf");
+        }
+        return vilnaBold != null ? vilnaBold : frankBold;
+    }
+
+    private static Typeface david() {
+        if (david == null && assets != null) {
+            david = Typeface.createFromAsset(assets, "fonts/david_regular.ttf");
+        }
+        return david != null ? david : frank;
+    }
+
+    private static Typeface davidBold() {
+        if (davidBold == null && assets != null) {
+            davidBold = Typeface.createFromAsset(assets, "fonts/david_bold.ttf");
+        }
+        return davidBold != null ? davidBold : frankBold;
     }
 
     /** Warms the Settings faces on the text thread so opening Settings doesn't pay for it. */

@@ -49,7 +49,7 @@ public class AboutActivity extends BaseActivity {
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-1, -2);
         layoutParams.topMargin = Ui.dp(this, 8.0f);
         linearLayout.addView(text3, layoutParams);
-        TextView text4 = Ui.text(this, "Ashkenaz and Sefard weekday tefillos and Birkas Hamazon: The Metsudah Siddur, 1981 (Avrohom Davis), via Sefaria, CC BY.\nAshkenaz brachos: Daat Siddur Ashkenaz (daat.ac.il), Public Domain.\nSefard brachos: Torat Emet 357, Public Domain.\nEdot HaMizrach: Siddur Edot HaMizrach, Shaliehsaboo Edition, CC0.\nTehillim: Tanach with Nikkud (tanach.us), Public Domain.\nZmanim and calendar: KosherJava Zmanim 3.0.0, LGPL 2.1.\nFonts: Frank Ruhl Libre and IBM Plex Sans Hebrew, SIL Open Font License 1.1.", 11.5f, this.pal.ink2, Ui.plex);
+        TextView text4 = Ui.text(this, Str.CREDITS, 11.5f, this.pal.ink2, Ui.plex);
         text4.setLineSpacing(0.0f, 1.1f);
         Ui.latin(text4);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(-1, -2);
@@ -70,5 +70,11 @@ public class AboutActivity extends BaseActivity {
             return true;
         }
         return super.onKeyDown(i, keyEvent);
+    }
+
+    @Override
+    protected boolean onOkKey() {
+        finish();
+        return true;
     }
 }

@@ -80,16 +80,16 @@ public class ReaderActivity extends BaseActivity {
             stringExtra4 = null;
         }
         setHeader(stringExtra4, stringExtra3);
-        this.headRight.setTypeface(Ui.frankBold);
+        this.headRight.setTypeface(Ui.readingBold());
         this.headRight.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17.0f);
         this.textSp = this.prefs.textSp();
         Luach current = Luach.current(this.prefs);
-        this.active = current.active(this.doc);
+        this.active = current.active(this.doc, this.nusach);
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         int i = "shacharis".equals(this.doc) ? 0 : "mincha".equals(this.doc) ? 1 : "maariv".equals(this.doc) ? 2 : -1;
         if (i >= 0) {
-            TextView text = Ui.text(this, current.insertions(i), 11.5f, this.pal.acc, Ui.plexSemi);
+            TextView text = Ui.text(this, current.insertions(i, this.nusach), 11.5f, this.pal.acc, Ui.plexSemi);
             Ui.hebrew(text);
             text.setMaxLines(2);
             text.setPadding(Ui.dp(this, 10.0f), Ui.dp(this, 3.0f), Ui.dp(this, 10.0f), 0);
@@ -168,6 +168,14 @@ public class ReaderActivity extends BaseActivity {
                 if (to < 0 || to > d.items.size()) {
                     to = d.items.size();
                 }
+                String section = getIntent().getStringExtra("section");
+                if (section != null && from == 0) {
+                    int[] range = Doc.sectionRange(d, section);
+                    if (range != null) {
+                        from = range[0];
+                        to = range[1];
+                    }
+                }
                 tehillimRange();
                 rebuildVisible();
                 adapter = new Adapter();
@@ -199,6 +207,26 @@ public class ReaderActivity extends BaseActivity {
             return;
         }
         bundle.putInt("para", this.vis.get(this.cur).intValue());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (isFinishing() || this.adapter == null || this.d == null) {
+            return;
+        }
+        this.textSp = this.prefs.textSp();
+        this.headRight.setTypeface(Ui.readingBold());
+        rebuildVisible();
+        this.adapter.notifyDataSetChanged();
+    }
+
+    void rebuildForTest() {
+        if (this.d == null || this.adapter == null) {
+            return;
+        }
+        rebuildVisible();
+        this.adapter.notifyDataSetChanged();
     }
 
     private void tehillimRange() {
@@ -263,16 +291,35 @@ public class ReaderActivity extends BaseActivity {
         }
         this.vis.clear();
         int i = -1;
+        String[] foldCond = null;
+        final boolean hideNotes = this.prefs.hideNotes();
         for (int i2 = this.from; i2 < this.to; i2++) {
             Doc.Item item = this.d.items.get(i2);
+            if (hideNotes && item.note) {
+                continue;
+            }
+            // Skip instruction is only for half Hallel; hide the heading entirely on whole days.
+            if (item.heading && hasCond(item, "hallelh") && !item.activeIn(this.active)) {
+                continue;
+            }
+            // Skipped pesukim of 115/116 are only for whole Hallel.
+            if (!item.heading && hasCond(item, "hallelw") && !item.activeIn(this.active)) {
+                continue;
+            }
             if (i >= 0) {
                 if (item.heading && item.level <= i) {
                     i = -1;
+                    foldCond = null;
+                } else if (foldOnly(foldCond, "hallelw") && !hasCond(item, "hallelw")) {
+                    // Half Hallel: the skip heading folds only the skipped pesukim, not 115b/116b.
+                } else {
+                    continue;
                 }
             }
             this.vis.add(Integer.valueOf(i2));
             if (item.heading && !item.activeIn(this.active) && !this.expanded.contains(Integer.valueOf(i2))) {
                 i = item.level;
+                foldCond = item.cond;
             }
         }
     }
@@ -284,6 +331,30 @@ public class ReaderActivity extends BaseActivity {
             }
         }
         return this.vis.size() - 1;
+    }
+
+    private static boolean hasCond(Doc.Item item, String c) {
+        if (item.cond == null) {
+            return false;
+        }
+        for (String s : item.cond) {
+            if (c.equals(s)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean foldOnly(String[] cond, String c) {
+        if (cond == null) {
+            return false;
+        }
+        for (String s : cond) {
+            if (c.equals(s)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean collapsed(int i) {
@@ -399,7 +470,7 @@ public class ReaderActivity extends BaseActivity {
             Doc.Item item = ReaderActivity.this.d.items.get(intValue);
             boolean activeIn = item.activeIn(ReaderActivity.this.active);
             if (item.heading) {
-                paraView.setTypeface(Ui.frankBold);
+                paraView.setTypeface(Ui.readingBold());
                 paraView.setTextSize(TypedValue.COMPLEX_UNIT_SP, item.level == 1 ? ReaderActivity.this.textSp * 1.0f : ReaderActivity.this.textSp * 0.92f);
                 paraView.setTextColor(item.level == 1 ? ReaderActivity.this.pal.acc : ReaderActivity.this.pal.ink);
                 paraView.setLineSpacing(0.0f, 1.0f);
@@ -418,7 +489,7 @@ public class ReaderActivity extends BaseActivity {
                     paraView.setText(item.plain);
                 }
             } else {
-                paraView.setTypeface(Ui.frank);
+                paraView.setTypeface(Ui.reading());
                 float f = ReaderActivity.this.textSp;
                 if (!activeIn) {
                     f *= 0.86f;

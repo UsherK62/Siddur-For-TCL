@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 final class Str {
-    static final String CREDITS = "Ashkenaz and Sefard weekday tefillos and Birkas Hamazon: The Metsudah Siddur, 1981 (Avrohom Davis), via Sefaria, CC BY.\nAshkenaz brachos: Daat Siddur Ashkenaz (daat.ac.il), Public Domain.\nSefard brachos: Torat Emet 357, Public Domain.\nEdot HaMizrach: Siddur Edot HaMizrach, Shaliehsaboo Edition, CC0.\nTehillim: Tanach with Nikkud (tanach.us), Public Domain.\nZmanim and calendar: KosherJava Zmanim 3.0.0, LGPL 2.1.\nFonts: Frank Ruhl Libre, IBM Plex Sans Hebrew, Inter and Heebo, SIL Open Font License 1.1.";
+    static final String CREDITS = "Ashkenaz and Sefard weekday tefillos and Birkas Hamazon: The Metsudah Siddur, 1981 (Avrohom Davis), via Sefaria, CC BY.\nAshkenaz brachos: Daat Siddur Ashkenaz (daat.ac.il), Public Domain.\nSefard brachos: Torat Emet 357, Public Domain.\nSefard Kiddush Levana: Torat Emet 357, Public Domain, via Sefaria (the rest of Sefard Maariv stays Metsudah).\nEdot HaMizrach: Siddur Edot HaMizrach, Shaliehsaboo Edition, CC0, including Hallel and Birkat HaLevana from that edition.\nNusach Ari weekday text from Siddur Chabad, Hebrew Wikisource via Sefaria, CC BY-SA 4.0.\nNusach Ari Sefiras HaOmer from Siddur Torah Ohr, Schulzinger Bros. 1940, pages 373-375, transcribed on Hebrew Wikisource, CC BY-SA 4.0; the 1940 scan is Public Domain in the United States.\nAshkenaz Hallel: psalms and the closing bracha from The Metsudah Siddur, 1981, CC BY; the opening bracha from Daat Siddur Ashkenaz, Public Domain (the Metsudah opening-bracha node is not on Sefaria).\nSefard Hallel: Torat Emet 357, Public Domain (Sefaria has no Metsudah text for Siddur Sefard Hallel).\nTehillim: Tanach with Nikkud (tanach.us), Public Domain.\nZmanim and calendar: KosherJava Zmanim 3.0.0, LGPL 2.1.\nFonts: Frank Ruhl Libre, David Libre, IBM Plex Sans Hebrew, Inter and Heebo, SIL Open Font License 1.1. Vilna Sofer (soferbooks/sofer-fonts; letters from Culmus Drugulin CLM, nikud from Frank Sofer / Taamey D / Taamey Frank CLM), GNU GPL 2.0 with the font exception.";
     private static final Map<String, String[]> M = new HashMap<>();
     static final String[] WEEK_EN;
     static final String[] WEEK_HE;
@@ -21,6 +21,20 @@ final class Str {
         p("whichTheme", "Which theme?", "אילו צבעים?");
         p("fontSize", "Font size", "גודל אותיות");
         p("fontSizeSub", "Tefillah text size", "גודל אותיות התפילה");
+        p("tefillahFont", "Tefillah type", "כתב התפילה");
+        p("whichFont", "Which type?", "איזה כתב?");
+        p("f_frank", "Frank Ruhl", "פרנק ריהל");
+        p("f_vilna", "Vilna", "ווילנא");
+        p("f_david", "David", "דוד");
+        p("homeCards", "Home cards", "כרטיסים במסך הבית");
+        p("whichCards", "Which cards?", "אילו כרטיסים?");
+        p("keepOneCard", "Keep at least one card", "צריך להשאיר לפחות כרטיס אחד");
+        p("cardsAll", "All", "הכל");
+        p("hideNotes", "Hide the small print", "הסתר את האותיות הקטנות");
+        p("useLocation", "Use my location", "קבע לפי המקום שלי");
+        p("lookingPlace", "Looking for your place…", "מחפש את המקום…");
+        p("noPlace", "Couldn't find your place", "לא נמצא המקום");
+        p("placeDenied", "Location wasn't allowed", "לא ניתן לגשת למקום");
         p("nusach", "Nusach", "נוסח");
         p("whichNusach", "Which nusach?", "איזה נוסח?");
         p("city", "City", "עיר");
@@ -51,6 +65,7 @@ final class Str {
         p("menu", "Menu", "אפשרויות");
         p("ok", "OK", "OK");
         p("back", "Back", "חזרה");
+        p("pressAgainToExit", "Press again to exit", "לחץ שוב ליציאה");
         p("notSaid", "Not said today", "לא אומרים היום");
         p("sections", "Sections", "חלקי התפילה");
         p("addBookmark", "Add bookmark", "הוסף סימניה");

@@ -40,4 +40,79 @@ final class Cities {
         }
         return ALL[0];
     }
+
+    /** Closest city in {@link #ALL} to a WGS84 point (haversine). */
+    static City nearest(double lat, double lon) {
+        City best = ALL[0];
+        double bestD = distanceKm(lat, lon, best.lat, best.lon);
+        for (int i = 1; i < ALL.length; i++) {
+            double d = distanceKm(lat, lon, ALL[i].lat, ALL[i].lon);
+            if (d < bestD) {
+                bestD = d;
+                best = ALL[i];
+            }
+        }
+        return best;
+    }
+
+    static double distanceKm(double lat1, double lon1, double lat2, double lon2) {
+        double r = 6371.0;
+        double p1 = Math.toRadians(lat1);
+        double p2 = Math.toRadians(lat2);
+        double dp = Math.toRadians(lat2 - lat1);
+        double dl = Math.toRadians(lon2 - lon1);
+        double a = Math.sin(dp / 2) * Math.sin(dp / 2)
+                + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) * Math.sin(dl / 2);
+        return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    /**
+     * Filter a city as the user types. A string of digits is a T9 prefix on the English name
+     * (2=ABC … 9=WXYZ). Anything else is a case-insensitive substring of the English or Hebrew name.
+     */
+    static boolean matches(City c, String query) {
+        if (query == null || query.isEmpty()) {
+            return true;
+        }
+        if (allDigits(query)) {
+            return t9Prefix(c.en, query);
+        }
+        String q = query.toLowerCase();
+        return c.en.toLowerCase().contains(q) || c.he.contains(query);
+    }
+
+    private static boolean allDigits(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch < '0' || ch > '9') {
+                return false;
+            }
+        }
+        return s.length() > 0;
+    }
+
+    private static final String[] T9 = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+
+    static boolean t9Prefix(String name, String digits) {
+        StringBuilder compact = new StringBuilder();
+        for (int i = 0; i < name.length(); i++) {
+            char ch = Character.toLowerCase(name.charAt(i));
+            if (ch >= 'a' && ch <= 'z') {
+                compact.append(ch);
+            }
+        }
+        if (compact.length() < digits.length()) {
+            return false;
+        }
+        for (int i = 0; i < digits.length(); i++) {
+            int d = digits.charAt(i) - '0';
+            if (d < 2 || d > 9) {
+                return false;
+            }
+            if (T9[d].indexOf(compact.charAt(i)) < 0) {
+                return false;
+            }
+        }
+        return true;
+    }
 }

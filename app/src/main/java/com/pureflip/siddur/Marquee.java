@@ -56,6 +56,20 @@ final class Marquee implements Runnable {
         }
     }
 
+    /** Keep the loop armed, but show the start of the text (the rest frame). */
+    void snapToRest() {
+        if (!this.running) {
+            return;
+        }
+        this.start = SystemClock.uptimeMillis();
+        if (this.offset != 0.0f) {
+            this.offset = 0.0f;
+            this.view.invalidate();
+        }
+        this.view.removeCallbacks(this);
+        this.view.postDelayed(this, DELAY_MS);
+    }
+
     @Override
     public void run() {
         if (!this.running) {

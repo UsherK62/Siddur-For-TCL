@@ -85,6 +85,7 @@ abstract class BaseActivity extends Activity {
         this.lang = this.prefs.lang();
         this.gen = this.prefs.styleGen();
         Ui.fonts(this);
+        Ui.setReadingFont(this.prefs.font());
         Window window = getWindow();
         window.setBackgroundDrawable(new ColorDrawable(this.pal.bg));
         window.addFlags(Integer.MIN_VALUE);
@@ -118,6 +119,9 @@ abstract class BaseActivity extends Activity {
         }
         FrameLayout frameLayout = new FrameLayout(this);
         this.body = frameLayout;
+        frameLayout.setClipChildren(true);
+        frameLayout.setClipToPadding(true);
+        this.root.setClipChildren(true);
         this.root.addView(frameLayout, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         // (No line above the soft-key bar: the bar is dark in every theme, Auto Reply style.)
         LinearLayout linearLayout3 = new LinearLayout(this);
@@ -181,6 +185,7 @@ abstract class BaseActivity extends Activity {
         if (this.prefs.styleGen() != this.gen) {
             recreate();
         }
+        Ui.setReadingFont(this.prefs.font());
     }
 
     @Override

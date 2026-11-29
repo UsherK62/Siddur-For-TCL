@@ -67,7 +67,7 @@ public class SetupActivity extends BaseActivity {
             }
         } else {
             boolean rtl = Str.rtl(this.lang);
-            for (int i2 = 0; i2 < 3; i2++) {
+            for (int i2 = 0; i2 < Prefs.NUSACHOS.length; i2++) {
                 final int k = i2;
                 this.list.addRow(card(rtl ? null : Names.NUSACH_EN[k], Names.NUSACH_HE[k]), 40, new View.OnClickListener() {
                     @Override
@@ -123,7 +123,7 @@ public class SetupActivity extends BaseActivity {
 
     @Override
     public boolean onKeyUp(int i, KeyEvent keyEvent) {
-        if (i >= 8 && i <= 10) {
+        if (i >= 8 && i <= 16 && this.list != null) {
             int i2 = i - 8;
             if (i2 >= this.list.rows.size()) {
                 return true;

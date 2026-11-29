@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- No permissions: fully offline, no location, no internet. -->
+    <!-- Coarse location is only used when the user picks "Use my location" on the city screen.
+         Zmanim stay offline once a city is chosen. No internet permission. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
 
     <application
         android:allowBackup="true"

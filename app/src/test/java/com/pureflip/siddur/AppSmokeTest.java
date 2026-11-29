@@ -87,7 +87,7 @@ public class AppSmokeTest {
         settle();
         assertEquals("he", prefs.lang());
         assertFalse(prefs.setupDone());
-        assertEquals(3, rows(a, "list").size());
+        assertEquals(4, rows(a, "list").size());
         rows(a, "list").get(1).performClick(); // Sefard
         settle();
         assertEquals("sefard", prefs.nusach());

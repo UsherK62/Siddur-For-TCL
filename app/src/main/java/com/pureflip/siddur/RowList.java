@@ -1,6 +1,7 @@
 package com.pureflip.siddur;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.view.KeyEvent;
 import android.view.View;
@@ -37,7 +38,7 @@ final class RowList {
         this.c = context;
         this.stretch = stretch;
         this.gap = Ui.dp(context, gapDp);
-        ScrollView scrollView = new ScrollView(context);
+        ScrollView scrollView = new ClipScroll(context);
         this.scroll = scrollView;
         scrollView.setFillViewport(true);
         scrollView.setVerticalScrollBarEnabled(false);
@@ -161,5 +162,68 @@ final class RowList {
         } else if (rect.bottom + margin > scrollY + height) {
             this.scroll.smoothScrollTo(0, rect.bottom + margin - height);
         }
+    }
+
+    /** Clips children to the padded viewport so a sliced row cannot paint past the list (e.g. onto the soft-key bar). */
+    static final class ClipScroll extends ScrollView {
+        ClipScroll(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            canvas.save();
+            int left = getPaddingLeft();
+            int top = getPaddingTop();
+            int right = getWidth() - getPaddingRight();
+            // The list already sits above the soft-key bar. Padding is only a
+            // cushion; a card that ends in that cushion is still fully on screen
+            // and must stay visible. Hide a row only when it would cross the
+            // list's bottom (and paint a sliced card on or over the bar).
+            int listBottom = getHeight();
+            int bottom = listBottom;
+            View child = getChildAt(0);
+            if (child instanceof ViewGroup) {
+                ViewGroup frame = (ViewGroup) child;
+                LinearLayout column = null;
+                for (int i = 0; i < frame.getChildCount(); i++) {
+                    View c = frame.getChildAt(i);
+                    if (c instanceof LinearLayout) {
+                        column = (LinearLayout) c;
+                        break;
+                    }
+                }
+                if (column != null) {
+                    int origin = frame.getTop() + column.getTop() - getScrollY();
+                    int lastFull = top;
+                    int slop = 2;
+                    for (int i = 0; i < column.getChildCount(); i++) {
+                        View row = column.getChildAt(i);
+                        int rowTop = row.getTop() + origin;
+                        int rowBottom = row.getBottom() + origin;
+                        int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
+                        if (visible >= row.getHeight() - slop && visible > 0) {
+                            lastFull = Math.max(lastFull, Math.min(rowBottom, listBottom));
+                        } else if (rowTop < listBottom && visible > 0) {
+                            break;
+                        }
+                    }
+                    if (lastFull > top) {
+                        bottom = Math.min(listBottom, lastFull);
+                    }
+                }
+            }
+            canvas.clipRect(left, top, right, bottom);
+            super.dispatchDraw(canvas);
+            canvas.restore();
+        }
+    }
+
+    /** Bottom inset plus a hard clip, so the last visible card stops above the soft-key bar. */
+    void clipToBounds(int bottomInsetPx) {
+        this.scroll.setClipChildren(true);
+        this.scroll.setClipToPadding(true);
+        this.scroll.setPadding(this.scroll.getPaddingLeft(), this.scroll.getPaddingTop(),
+                this.scroll.getPaddingRight(), this.scroll.getPaddingBottom() + bottomInsetPx);
     }
 }

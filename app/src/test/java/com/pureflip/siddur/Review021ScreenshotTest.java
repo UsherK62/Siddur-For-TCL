@@ -84,10 +84,13 @@ public class Review021ScreenshotTest {
             SettingsActivity a = themePopup(lang, "forest");
             shoot(a, "theme-" + lang + "-1-top");
             ChoicePopup p = a.choice();
-            p.focus(Pal.LIGHT.length); // first dark theme: its header scrolls in with it
+            p.pick(1); // Dark short list
             SettingsD1Test.settle();
             shoot(a, "theme-" + lang + "-2-dark-group");
-            p.focus(p.rows.size() - 1);
+            a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK));
+            a.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK));
+            SettingsD1Test.settle();
+            a.choice().pick(0);
             SettingsD1Test.settle();
             shoot(a, "theme-" + lang + "-3-bottom");
         }
@@ -182,5 +185,42 @@ public class Review021ScreenshotTest {
         }
         ShadowLooper.idleMainLooper(200, TimeUnit.MILLISECONDS);
         shoot(r, "rtl-check-he-popup-1-at-rest");
+    }
+
+    /** 0.2.2: Back on home shows "Press again to exit" above the soft-key bar. */
+    @Test
+    public void homeExitHint() throws Exception {
+        File d = new File(System.getProperty("review022.dir", "build/review-0.2.2"));
+        d.mkdirs();
+        String[][] cases = {
+                {"en", "forest", "list"},
+                {"he", "forest", "list"},
+                {"en", "ar_dark", "toc"},
+                {"he", "forest", "toc"},
+                {"en", "cream", "split"},
+                {"he", "coffee", "carousel"},
+                {"en", "teal", "carousel"}
+        };
+        // Pause the choreographer so idleMainLooper(400) cannot also drain the 2s ExitHint hide.
+        // Earlier tests in this class (@After) leave it unpaused at 1ms frames.
+        ShadowChoreographer.setPaused(true);
+        ShadowChoreographer.setFrameDelay(Duration.ofMillis(16));
+        for (String[] c : cases) {
+            prefs.lang(c[0]);
+            prefs.theme(c[1]);
+            prefs.layout(c[2]);
+            HomeActivity h = Robolectric.buildActivity(HomeActivity.class, new Intent(ctx, HomeActivity.class)).setup().get();
+            SettingsD1Test.settle();
+            h.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK));
+            h.dispatchKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK));
+            ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
+            assertTrue(h.exitHint.isShowing());
+            View root = h.getWindow().getDecorView();
+            Bitmap b = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+            root.draw(new Canvas(b));
+            try (FileOutputStream out = new FileOutputStream(new File(d, "home-exit-hint-" + c[0] + "-" + c[1] + "-" + c[2] + ".png"))) {
+                b.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
+        }
     }
 }

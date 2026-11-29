@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.2
+
+What's new:
+- Nusach Ari weekday tefillos (Siddur Chabad, Hebrew Wikisource).
+- A Shema al Hamitah card, and the night Now card opens it when it is time.
+- You can choose which home cards to show and the order they appear.
+- City search, and Use my location (optional) to snap to the nearest city.
+- Hide the small print, if you want the instructions tucked away.
+- Three tefillah fonts: Frank Ruhl Libre, Vilna Sofer, and David Libre.
+- A Sefiras HaOmer card, including Nusach Ari, with only today's count open.
+- A Kiddush Levana card for Ashkenaz, Sefard, and Edot HaMizrach, at any hour on a day in the monthly window.
+- Hallel in Shacharis for Ashkenaz, Sefard, and Edot HaMizrach, with whole and half as each siddur has it.
+- Long names that do not fit now scroll even when the row is not focused, including in the contents list and the split layout.
+- Press Back again to leave the app.
+- Home lists put the English name on the left and the Hebrew on the right. The Now card shows the Hebrew on top.
+
+Not in this build:
+- Nusach Ari does not yet have Kiddush Levana or Hallel (those pages in Siddur Torah Ohr 1940 on Wikisource are not finished).
+
+
 ## 0.2.1
 
 What's new:

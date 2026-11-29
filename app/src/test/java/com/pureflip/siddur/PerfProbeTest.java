@@ -205,12 +205,12 @@ public class PerfProbeTest {
         line("Settings DPAD_DOWN press incl. animation (avg 32)", (System.nanoTime() - t) / 1e6 / 32, "ms");
         line("Settings alloc per press", (alloc() - a0) / 32.0, "bytes");
         // city popup open
-        while (s.rows.indexOf(s.getWindow().getDecorView().findFocus()) != 4) {
-            s.focusRow(4);
+        while (s.rows.indexOf(s.getWindow().getDecorView().findFocus()) != 6) {
+            s.focusRow(6);
             settle();
         }
         t = System.nanoTime();
-        s.rows.get(4).performClick();
+        s.rows.get(6).performClick();
         settle();
         line("Settings city popup open", (System.nanoTime() - t) / 1e6, "ms");
         line("Settings frame with city popup", drawMs(s, 100, al), "ms");

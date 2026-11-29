@@ -38,6 +38,9 @@ public class SettingsActivity extends BaseActivity {
     private ChoicePopup choice;
     private SetRow lastOpen;
     private Marks.Toggle israelToggle;
+    private Marks.Toggle hideNotesToggle;
+    HomeCardsPopup cardsPopup;
+    private LocateCity locate;
 
     @Override
     protected void onCreate(Bundle bundle) {
@@ -65,7 +68,8 @@ public class SettingsActivity extends BaseActivity {
         if (at >= 0) {
             this.keep = at;
         }
-        if (this.choice == null || !this.choice.isShowing()) {
+        if ((this.choice == null || !this.choice.isShowing())
+                && (this.cardsPopup == null || !this.cardsPopup.isShowing())) {
             build();
         }
     }
@@ -108,6 +112,18 @@ public class SettingsActivity extends BaseActivity {
                 pickSize();
             }
         });
+        add(c, "tefillahFont", text(Str.get(this.lang, "f_" + this.prefs.font())), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickFont();
+            }
+        });
+        add(c, "homeCards", text(homeCardsSummary()), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pickHomeCards();
+            }
+        });
 
         c = section("סידור", "Siddur", true);
         add(c, "nusach", text(nusachName(this.prefs.nusach())), new View.OnClickListener() {
@@ -127,6 +143,15 @@ public class SettingsActivity extends BaseActivity {
             @Override
             public void onClick(View v) {
                 flipIsrael();
+            }
+        });
+        this.hideNotesToggle = new Marks.Toggle(this, this.pal, this.prefs.hideNotes());
+        add(c, "hideNotes", this.hideNotesToggle, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean on = !prefs.hideNotes();
+                prefs.hideNotes(on);
+                hideNotesToggle.setOn(on, true);
             }
         });
 
@@ -477,31 +502,66 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void pickTheme() {
-        ChoicePopup p = newChoice("theme");
-        final String[] order = themeOrder();
-        int sel = 0;
-        for (int i = 0; i < order.length; i++) {
-            if (i == 0) {
-                p.header(Str.get(this.lang, "themesLight"));
-            } else if (i == Pal.LIGHT.length) {
-                p.header(Str.get(this.lang, "themesDark"));
-            }
-            Pal t = Pal.of(order[i]);
-            p.option(Str.get(this.lang, "t_" + t.id), t.swatches);
-            if (t.id.equals(this.pal.id)) {
-                sel = i;
-            }
-        }
-        final int was = sel;
+        showThemeGroups();
+    }
+
+    /** Step 1: only Light and Dark. The Settings row still shows the current theme's plain name. */
+    private void showThemeGroups() {
+        final ChoicePopup p = newChoice("theme");
+        p.option(Str.get(this.lang, "themesLight"), null);
+        p.option(Str.get(this.lang, "themesDark"), null);
+        int sel = Pal.of(this.prefs.theme()).dark ? 1 : 0;
+        p.pickChecked();
         p.onPick(new ChoicePopup.OnPick() {
             @Override
             public void pick(int i) {
-                if (i != was) {
-                    prefs.theme(order[i]);
-                    recreate(); // whole window re-themes; focus index survives via onSaveInstanceState
-                }
+                final String[] group = i == 0 ? Pal.LIGHT : Pal.DARK;
+                p.dismiss(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            showThemeGroup(group);
+                        }
+                    }
+                });
             }
         }).show(sel);
+    }
+
+    /** Step 2: only that group's themes, no group header. Back returns to Light / Dark. */
+    private void showThemeGroup(final String[] ids) {
+        boolean dark = Pal.of(ids[0]).dark;
+        final ChoicePopup p = newChoice(dark ? "themesDark" : "themesLight");
+        int sel = 0;
+        boolean inGroup = false;
+        for (int i = 0; i < ids.length; i++) {
+            Pal t = Pal.of(ids[i]);
+            p.option(Str.get(this.lang, "t_" + t.id), t.swatches);
+            if (t.id.equals(prefs.theme())) {
+                sel = i;
+                inGroup = true;
+            }
+        }
+        p.onBack(new Runnable() {
+            @Override
+            public void run() {
+                p.dismiss(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing()) {
+                            showThemeGroups();
+                        }
+                    }
+                });
+            }
+        });
+        p.onPick(new ChoicePopup.OnPick() {
+            @Override
+            public void pick(int i) {
+                prefs.theme(ids[i]);
+                recreate();
+            }
+        }).show(inGroup ? sel : -1);
     }
 
     private void pickSize() {
@@ -523,6 +583,68 @@ public class SettingsActivity extends BaseActivity {
         }).show(sel);
     }
 
+    private void pickFont() {
+        ChoicePopup p = newChoice("whichFont");
+        int sel = 0;
+        for (int i = 0; i < Prefs.FONTS.length; i++) {
+            p.option(Str.get(this.lang, "f_" + Prefs.FONTS[i]), null);
+            if (Prefs.FONTS[i].equals(this.prefs.font())) {
+                sel = i;
+            }
+        }
+        p.onPick(new ChoicePopup.OnPick() {
+            @Override
+            public void pick(int i) {
+                prefs.font(Prefs.FONTS[i]);
+                Ui.setReadingFont(Prefs.FONTS[i]);
+                build();
+            }
+        }).show(sel);
+    }
+
+    private void pickHomeCards() {
+        if (this.choice != null && this.choice.isShowing()) {
+            this.choice.dismiss(null);
+        }
+        if (this.cardsPopup != null && this.cardsPopup.isShowing()) {
+            return;
+        }
+        View bar = (View) this.barOk.getParent();
+        int barPx = bar.getHeight() > 0 ? bar.getHeight() : Ui.dp(this, 21.0f);
+        final HomeCardsPopup made = new HomeCardsPopup(this, this.top, this.pal, this.lang, this.prefs, barPx);
+        this.cardsPopup = made;
+        this.barRight.setText(Str.get(this.lang, "cancel"));
+        final int back = this.keep;
+        made.onChange(new HomeCardsPopup.Listener() {
+            @Override
+            public void changed() {
+                SetRow row = row("homeCards");
+                if (row != null && row.value() instanceof TextView) {
+                    ((TextView) row.value()).setText(homeCardsSummary());
+                }
+            }
+        });
+        made.onClose(new Runnable() {
+            @Override
+            public void run() {
+                if (isFinishing() || (cardsPopup != made && cardsPopup != null && cardsPopup.isShowing())) {
+                    return;
+                }
+                barRight.setText(Str.get(lang, "back"));
+                focusRow(back);
+            }
+        });
+        made.show();
+    }
+
+    private String homeCardsSummary() {
+        int n = this.prefs.visibleHome().length;
+        if (n == Names.HOME_ID.length) {
+            return Str.get(this.lang, "cardsAll");
+        }
+        return n + " / " + Names.HOME_ID.length;
+    }
+
     private void pickNusach() {
         ChoicePopup p = newChoice("nusach");
         for (int i = 0; i < Prefs.NUSACHOS.length; i++) {
@@ -538,7 +660,20 @@ public class SettingsActivity extends BaseActivity {
     }
 
     private void pickCity() {
-        ChoicePopup p = newChoice("city");
+        final ChoicePopup p = newChoice("city");
+        p.action(Str.get(this.lang, "useLocation"), new Runnable() {
+            @Override
+            public void run() {
+                startLocate(p);
+            }
+        });
+        p.searchable(new ChoicePopup.CityMatch() {
+            @Override
+            public boolean matches(int dataIndex, String query) {
+                return dataIndex >= 0 && dataIndex < Cities.ALL.length
+                        && Cities.matches(Cities.ALL[dataIndex], query);
+            }
+        });
         int sel = 0;
         for (int i = 0; i < Cities.ALL.length; i++) {
             p.option(Cities.ALL[i].name(this.lang), null);
@@ -553,6 +688,38 @@ public class SettingsActivity extends BaseActivity {
                 build();
             }
         }).show(sel);
+    }
+
+    private void startLocate(final ChoicePopup p) {
+        if (this.locate != null) {
+            this.locate.cancel();
+        }
+        flash(Str.get(this.lang, "lookingPlace"));
+        this.locate = new LocateCity(this, new LocateCity.Callback() {
+            @Override
+            public void found(Cities.City city) {
+                prefs.city(city.id);
+                prefs.israel(city.israel);
+                if (p != null && p.isShowing()) {
+                    p.dismiss(null);
+                }
+                flash(city.name(lang));
+                build();
+            }
+
+            @Override
+            public void failed(String key) {
+                flash(Str.get(lang, key));
+            }
+        });
+        this.locate.start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (this.locate != null) {
+            this.locate.onPermission(requestCode, grantResults);
+        }
     }
 
     private void pickLang() {
@@ -578,6 +745,14 @@ public class SettingsActivity extends BaseActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (this.cardsPopup != null && this.cardsPopup.isShowing()) {
+            if (isOk(e.getKeyCode()) && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
+                press(this.barOk);
+            }
+            if (this.cardsPopup.dispatch(e)) {
+                return true;
+            }
+        }
         if (this.choice != null && this.choice.isShowing()) {
             if (isOk(e.getKeyCode()) && e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
                 press(this.barOk);
@@ -591,6 +766,10 @@ public class SettingsActivity extends BaseActivity {
 
     @Override
     public void onBackPressed() {
+        if (this.cardsPopup != null && this.cardsPopup.isShowing()) {
+            this.cardsPopup.dismiss();
+            return;
+        }
         if (this.choice != null && this.choice.isShowing()) {
             this.choice.dismiss(null);
             return;

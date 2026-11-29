@@ -76,19 +76,33 @@ public class PopupAgainMarqueeTest {
 
     @Test
     public void okOpensSettingsPickerAndOkAgainClosesItUnchanged() {
-        String[] keys = {"layout", "theme", "fontSize", "nusach", "city"};
-        for (int row = 0; row < keys.length; row++) {
+        String[] keys = {"layout", "theme", "fontSize", "tefillahFont", "nusach", "city"};
+        for (int k = 0; k < keys.length; k++) {
             SettingsActivity a = settings();
+            int row = -1;
+            for (int i = 0; i < a.rows.size(); i++) {
+                if (keys[k].equals(a.rows.get(i).key)) {
+                    row = i;
+                    break;
+                }
+            }
             while (focusedRow(a) != row) {
                 key(a, KeyEvent.KEYCODE_DPAD_DOWN);
             }
-            String before = prefs.layout() + prefs.theme() + prefs.size() + prefs.nusach() + prefs.city();
+            String before = prefs.layout() + prefs.theme() + prefs.size() + prefs.font() + prefs.nusach() + prefs.city();
             key(a, KeyEvent.KEYCODE_DPAD_CENTER);
-            assertTrue(keys[row], a.choice().isShowing());
+            assertTrue(keys[k], a.choice().isShowing());
             key(a, KeyEvent.KEYCODE_DPAD_CENTER); // same key again, on the option it opened on
-            assertFalse(keys[row], a.choice().isShowing());
-            assertEquals(keys[row], before, prefs.layout() + prefs.theme() + prefs.size() + prefs.nusach() + prefs.city());
-            assertEquals(keys[row], row, focusedRow(a));
+            if ("theme".equals(keys[k])) {
+                // First OK opened Light/Dark; the second OK opens that group's short list.
+                settle();
+                assertTrue("theme drills into the group", a.choice().isShowing());
+                assertEquals(Pal.LIGHT.length, a.choice().rows.size());
+                key(a, KeyEvent.KEYCODE_DPAD_CENTER); // OK on the current theme closes
+            }
+            assertFalse(keys[k], a.choice().isShowing());
+            assertEquals(keys[k], before, prefs.layout() + prefs.theme() + prefs.size() + prefs.font() + prefs.nusach() + prefs.city());
+            assertEquals(keys[k], row, focusedRow(a));
             assertEquals(Str.get(a.lang, "back"), a.barRight.getText().toString());
             assertFalse(a.isFinishing());
         }
@@ -171,44 +185,42 @@ public class PopupAgainMarqueeTest {
     // ------------------------------------------------------------------ themes
 
     @Test
-    public void themePickerHasLightAndDarkGroupsInColourOrder() {
+    public void themePickerIsTwoStepLightAndDark() {
         for (String lang : new String[] {"en", "he"}) {
             prefs.lang(lang);
+            prefs.theme("forest"); // light
             SettingsActivity a = settings();
             key(a, KeyEvent.KEYCODE_DPAD_DOWN);
             key(a, KeyEvent.KEYCODE_DPAD_CENTER);
             ChoicePopup p = a.choice();
-            assertEquals(10, p.rows.size());
-            String[] order = SettingsActivity.themeOrder();
-            for (int i = 0; i < order.length; i++) {
-                assertEquals(Str.get(lang, "t_" + order[i]), p.rows.get(i).label().toString());
-                TextView h = p.heads.get(i);
-                if (i == 0) {
-                    assertEquals("en".equals(lang) ? "Light" : "בהיר", h.getText().toString());
-                } else if (i == Pal.LIGHT.length) {
-                    assertEquals("en".equals(lang) ? "Dark" : "כהה", h.getText().toString());
-                } else {
-                    assertNull(h);
-                }
+            assertEquals(2, p.rows.size());
+            assertEquals("en".equals(lang) ? "Light" : "בהיר", p.rows.get(0).label().toString());
+            assertEquals("en".equals(lang) ? "Dark" : "כהה", p.rows.get(1).label().toString());
+            assertEquals(0, p.checked()); // current theme is in Light
+            // OK on the already-selected group opens that short list (does not close)
+            p.pick(0);
+            settle();
+            p = a.choice();
+            assertTrue(p.isShowing());
+            assertEquals(Pal.LIGHT.length, p.rows.size());
+            for (int i = 0; i < Pal.LIGHT.length; i++) {
+                assertEquals(Str.get(lang, "t_" + Pal.LIGHT[i]), p.rows.get(i).label().toString());
+                assertNull(p.heads.get(i)); // no group header in the short list
             }
-            assertFalse(p.heads.get(0).isFocusable());
-            // Up from the first option wraps to the last one (headers are skipped), Down wraps back
-            assertTrue(p.rows.get(p.checked()).hasFocus()); // opens on the theme in use
-            p.focus(0);
-            settle();
-            key(a, KeyEvent.KEYCODE_DPAD_UP);
-            assertTrue(p.rows.get(order.length - 1).hasFocus());
-            key(a, KeyEvent.KEYCODE_DPAD_DOWN);
-            assertTrue(p.rows.get(0).hasFocus());
-            // Down from the last light theme lands on the first dark one
-            p.focus(Pal.LIGHT.length - 1);
-            settle();
-            key(a, KeyEvent.KEYCODE_DPAD_DOWN);
-            assertTrue(p.rows.get(Pal.LIGHT.length).hasFocus());
             if ("en".equals(lang)) {
                 assertEquals("White", p.rows.get(0).label().toString());
-                assertEquals("Black", p.rows.get(Pal.LIGHT.length).label().toString());
             }
+            // Back returns to Light / Dark
+            key(a, KeyEvent.KEYCODE_BACK);
+            settle();
+            p = a.choice();
+            assertTrue(p.isShowing());
+            assertEquals(2, p.rows.size());
+            // Back from Light / Dark closes
+            key(a, KeyEvent.KEYCODE_BACK);
+            settle();
+            assertFalse(a.choice().isShowing());
+            assertFalse(a.isFinishing());
         }
     }
 
@@ -232,18 +244,29 @@ public class PopupAgainMarqueeTest {
         SettingsActivity a = settings();
         key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         key(a, KeyEvent.KEYCODE_DPAD_CENTER);
-        ChoicePopup p = a.choice();
-        for (int i = 0; i < p.rows.size(); i++) {
-            p.focus(i);
+        // Light / Dark, then each short list: every row must fit with no scrolling.
+        int[] groups = {0, 1};
+        for (int g : groups) {
+            ChoicePopup p = a.choice();
+            p.pick(g);
             settle();
-            View row = p.rows.get(i);
-            View scroll = (View) row.getParent().getParent();
-            int y = scroll.getScrollY();
-            assertTrue("row " + i + " top", row.getTop() >= y);
-            assertTrue("row " + i + " bottom", row.getBottom() <= y + scroll.getHeight());
-            if (p.heads.get(i) != null) {
-                assertTrue("header " + i, p.heads.get(i).getTop() >= y);
+            p = a.choice();
+            int n = g == 0 ? Pal.LIGHT.length : Pal.DARK.length;
+            assertEquals(n, p.rows.size());
+            View row0 = p.rows.get(0);
+            View scroll = (View) row0.getParent().getParent();
+            int content = 0;
+            for (int i = 0; i < p.rows.size(); i++) {
+                View row = p.rows.get(i);
+                assertTrue("row " + g + "/" + i + " top", row.getTop() >= (scroll instanceof SmoothScroll ? ((SmoothScroll) scroll).endScrollY() : scroll.getScrollY()));
+                assertTrue("row " + g + "/" + i + " bottom", row.getBottom() <= (scroll instanceof SmoothScroll ? ((SmoothScroll) scroll).endScrollY() : scroll.getScrollY()) + scroll.getHeight());
+                assertNull(p.heads.get(i));
+                content = Math.max(content, row.getBottom());
             }
+            assertTrue("short list should not need to scroll, content=" + content + " view=" + scroll.getHeight(),
+                    content <= scroll.getHeight());
+            key(a, KeyEvent.KEYCODE_BACK);
+            settle();
         }
     }
 

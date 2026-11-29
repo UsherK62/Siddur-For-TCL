@@ -13,6 +13,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import java.lang.reflect.Field;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
@@ -244,13 +245,13 @@ public class SmoothnessTest {
         SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class, new Intent(ctx, SettingsActivity.class)).setup().get();
         settle();
         SmoothScroll s = field(a, "scroll");
-        int last = s.getScrollY();
+        int last = scrollY(s);
         int n = a.rows.size();
         for (int i = 0; i < n + 6; i++) {
             a.dispatchKeyEvent(down(KeyEvent.KEYCODE_DPAD_DOWN, i));
             for (long t = 0; t < REPEAT_MS; t += FRAME_MS) {
                 frames(FRAME_MS);
-                int y = s.getScrollY();
+                int y = scrollY(s);
                 assertTrue("scroll went back up while holding DOWN", y >= last);
                 assertTrue("scroll jumped " + (y - last), y - last <= s.getHeight() / 3);
                 last = y;
@@ -271,20 +272,25 @@ public class SmoothnessTest {
         }
     }
 
+    static int scrollY(ScrollView s) {
+        return s instanceof SmoothScroll ? ((SmoothScroll) s).endScrollY() : s.getScrollY();
+    }
+
     private static void assertFullyVisible(SmoothScroll s, View row) {
         Rect r = new Rect(0, 0, row.getWidth(), row.getHeight());
         ((ViewGroup) s.getChildAt(0)).offsetDescendantRectToMyCoords(row, r);
-        assertTrue("row top " + r.top + " above view " + s.getScrollY(), r.top >= s.getScrollY());
-        assertTrue("row bottom " + r.bottom + " below view", r.bottom <= s.getScrollY() + s.getHeight());
+        int y = scrollY(s);
+        assertTrue("row top " + r.top + " above view " + y, r.top >= y);
+        assertTrue("row bottom " + r.bottom + " below view", r.bottom <= y + s.getHeight());
     }
 
     @Test
     public void cityPopupHeldDownReachesTheEndAndStaysInView() {
         SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class, new Intent(ctx, SettingsActivity.class)).setup().get();
         settle();
-        a.focusRow(4);
+        a.focusRow(6);
         settle();
-        a.rows.get(4).performClick();
+        a.rows.get(6).performClick();
         settle();
         ChoicePopup p = a.choice();
         assertTrue(p.isShowing());
@@ -307,9 +313,9 @@ public class SmoothnessTest {
     public void backDuringPopupOpenAnimationThenNewPopupKeepsCancelLabelAndFocus() {
         SettingsActivity a = Robolectric.buildActivity(SettingsActivity.class, new Intent(ctx, SettingsActivity.class)).setup().get();
         settle();
-        a.focusRow(4);
+        a.focusRow(6);
         settle();
-        a.rows.get(4).performClick();
+        a.rows.get(6).performClick();
         frames(40); // in the middle of the 150 ms open
         a.dispatchKeyEvent(down(KeyEvent.KEYCODE_BACK, 0));
         a.dispatchKeyEvent(up(KeyEvent.KEYCODE_BACK));
@@ -362,9 +368,9 @@ public class SmoothnessTest {
         ShadowChoreographer.setFrameDelay(Duration.ofMillis(1));
         ActivityController<SettingsActivity> c = Robolectric.buildActivity(SettingsActivity.class, new Intent(ctx, SettingsActivity.class)).setup();
         settle();
-        c.get().focusRow(4);
+        c.get().focusRow(6);
         settle();
-        c.get().rows.get(4).performClick();
+        c.get().rows.get(6).performClick();
         frames(60);
         c.recreate();
         settle();
@@ -375,11 +381,13 @@ public class SmoothnessTest {
         settle();
         a.rows.get(1).performClick();
         settle();
-        a.choice().pick(3);
+        a.choice().pick(0); // Light
+        frames(80);
+        a.choice().pick(3); // 4th light theme
         frames(100);
         c.recreate();
         settle();
-        assertEquals(SettingsActivity.themeOrder()[3], prefs.theme());
+        assertEquals(Pal.LIGHT[3], prefs.theme());
 
         ActivityController<ReaderActivity> rc = Robolectric.buildActivity(ReaderActivity.class,
                 new Intent(ctx, ReaderActivity.class).putExtra("doc", "bentching")).setup();

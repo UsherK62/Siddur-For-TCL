@@ -24,6 +24,10 @@ final class ChoicePopup {
         void pick(int index);
     }
 
+    interface CityMatch {
+        boolean matches(int dataIndex, String query);
+    }
+
     static final long IN_MS = 150L;
     static final long OUT_MS = 120L;
     private static final float ROW_DP = 27.0f;
@@ -47,9 +51,17 @@ final class ChoicePopup {
     private final int barPx;
     private OnPick onPick;
     private Runnable onClose;
+    private Runnable onBack;
+    private boolean pickChecked;
     private int checked;
     private boolean showing;
     private boolean picking;
+    private boolean searchable;
+    private String query = "";
+    private TextView queryView;
+    private final List<Runnable> rowAction = new ArrayList<>();
+    private final List<Integer> dataOf = new ArrayList<>();
+    private CityMatch cityMatch;
 
     ChoicePopup(Context c, FrameLayout host, Pal p, String lang, String title, int barPx) {
         this.c = c;
@@ -84,9 +96,21 @@ final class ChoicePopup {
         }
         t.setPadding(Ui.dp(c, 7.0f), 0, Ui.dp(c, 7.0f), 0);
         this.card.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 22.0f)));
+        TextView qv = Ui.line(c, "", 13.0f, p.acc, Ui.face(lang, 600));
+        if (Str.rtl(lang)) {
+            Ui.hebrew(qv);
+        } else {
+            Ui.latin(qv);
+        }
+        qv.setPadding(Ui.dp(c, 7.0f), 0, Ui.dp(c, 7.0f), Ui.dp(c, 4.0f));
+        qv.setVisibility(View.GONE);
+        this.queryView = qv;
+        this.card.addView(qv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         this.scroll = new SmoothScroll(c);
         this.column = new LinearLayout(c);
         this.column.setOrientation(LinearLayout.VERTICAL);
+        this.column.setClipChildren(false);
+        this.column.setClipToPadding(false);
         this.scroll.addView(this.column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         this.card.addView(this.scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
@@ -113,6 +137,18 @@ final class ChoicePopup {
 
     ChoicePopup onClose(Runnable r) {
         this.onClose = r;
+        return this;
+    }
+
+    /** If set, Back / Menu run this instead of simply closing (used to return to a parent popup). */
+    ChoicePopup onBack(Runnable r) {
+        this.onBack = r;
+        return this;
+    }
+
+    /** OK on the already-checked row still calls {@link #onPick} (for a two-step picker). */
+    ChoicePopup pickChecked() {
+        this.pickChecked = true;
         return this;
     }
 
@@ -150,6 +186,14 @@ final class ChoicePopup {
         this.rows.add(row);
         this.heads.add(this.pendingHead);
         this.pendingHead = null;
+        this.rowAction.add(null);
+        int data = 0;
+        for (Runnable a : this.rowAction) {
+            if (a == null) {
+                data++;
+            }
+        }
+        this.dataOf.add(data - 1);
         row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View v, boolean has) {
@@ -164,13 +208,12 @@ final class ChoicePopup {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) {
                     return false;
                 }
-                int n = rows.size();
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    focus(index + 1 < n ? index + 1 : (e.getRepeatCount() == 0 ? 0 : index));
+                    focusVisible(index, 1, e.getRepeatCount() == 0);
                     return true;
                 }
                 if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                    focus(index > 0 ? index - 1 : (e.getRepeatCount() == 0 ? n - 1 : index));
+                    focusVisible(index, -1, e.getRepeatCount() == 0);
                     return true;
                 }
                 return false;
@@ -195,12 +238,25 @@ final class ChoicePopup {
         if (this.picking || !this.showing || index < 0 || index >= this.rows.size()) {
             return;
         }
+        if (this.rowAction.get(index) != null) {
+            this.rowAction.get(index).run();
+            return;
+        }
+        if (this.pickChecked) {
+            // Two-step picker: every row drills in immediately, including the already-selected group.
+            int data = this.dataOf.get(index);
+            if (this.onPick != null) {
+                this.onPick.pick(data >= 0 ? data : index);
+            }
+            return;
+        }
         this.picking = true;
         if (index == this.checked) {
             dismiss(null); // already chosen: OK just closes, nothing changes
             return;
         }
         setChecked(index);
+        final int data = this.dataOf.get(index);
         this.card.postDelayed(new Runnable() {
             @Override
             public void run() {
@@ -208,7 +264,7 @@ final class ChoicePopup {
                     @Override
                     public void run() {
                         if (onPick != null) {
-                            onPick.pick(index);
+                            onPick.pick(data >= 0 ? data : index);
                         }
                     }
                 });
@@ -248,6 +304,125 @@ final class ChoicePopup {
         }
     }
 
+
+    ChoicePopup searchable(CityMatch match) {
+        this.searchable = true;
+        this.cityMatch = match;
+        return this;
+    }
+
+    String query() {
+        return this.query;
+    }
+
+    /** A leading action (e.g. "Use my location") that is not a radio choice. */
+    ChoicePopup action(String text, final Runnable run) {
+        final int index = this.rows.size();
+        OptionRow row = new OptionRow(this.c, this.p, this.lang, text, null);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this.c, ROW_DP));
+        if (index > 0 && this.pendingHead == null) {
+            lp.topMargin = Ui.dp(this.c, GAP_DP);
+        }
+        this.column.addView(row, lp);
+        this.rows.add(row);
+        this.heads.add(this.pendingHead);
+        this.pendingHead = null;
+        this.rowAction.add(run);
+        this.dataOf.add(-1);
+        row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (has) {
+                    reveal(v, true);
+                }
+            }
+        });
+        row.setOnKeyListener(new View.OnKeyListener() {
+            @Override
+            public boolean onKey(View v, int code, KeyEvent e) {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    focusVisible(index, 1, e.getRepeatCount() == 0);
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                    focusVisible(index, -1, e.getRepeatCount() == 0);
+                    return true;
+                }
+                return false;
+            }
+        });
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pick(index);
+            }
+        });
+        return this;
+    }
+
+    void appendFilter(String add) {
+        if (!this.searchable || add == null || add.isEmpty()) {
+            return;
+        }
+        setFilter(this.query + add);
+    }
+
+    void deleteFilter() {
+        if (!this.searchable || this.query.isEmpty()) {
+            return;
+        }
+        setFilter(this.query.substring(0, this.query.length() - 1));
+    }
+
+    void setFilter(String q) {
+        this.query = q == null ? "" : q;
+        if (this.queryView != null) {
+            this.queryView.setText(this.query);
+            this.queryView.setVisibility(this.query.isEmpty() ? View.GONE : View.VISIBLE);
+        }
+        int first = -1;
+        for (int i = 0; i < this.rows.size(); i++) {
+            boolean action = this.rowAction.get(i) != null;
+            boolean show = action || this.cityMatch == null || this.cityMatch.matches(this.dataOf.get(i), this.query);
+            this.rows.get(i).setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show && !action && first < 0) {
+                first = i;
+            }
+        }
+        if (first >= 0) {
+            focus(first);
+        } else {
+            focus(0);
+        }
+        this.column.requestLayout();
+    }
+
+    private void focusVisible(int from, int dir, boolean wrap) {
+        int n = this.rows.size();
+        if (wrap) {
+            int i = from;
+            for (int step = 0; step < n; step++) {
+                i = (i + dir + n) % n;
+                if (this.rows.get(i).getVisibility() == View.VISIBLE) {
+                    focus(i);
+                    return;
+                }
+            }
+            return;
+        }
+        int i = from + dir;
+        while (i >= 0 && i < n) {
+            if (this.rows.get(i).getVisibility() == View.VISIBLE) {
+                focus(i);
+                return;
+            }
+            i += dir;
+        }
+    }
+
     void show(int checkedIndex) {
         if (this.showing) {
             return;
@@ -255,7 +430,14 @@ final class ChoicePopup {
         this.showing = true;
         this.picking = false;
         this.okDown = false;
-        setChecked(checkedIndex);
+        if (checkedIndex < 0) {
+            setChecked(-1);
+            checkedIndex = 0;
+        } else {
+            int rowSel = rowOfData(checkedIndex);
+            setChecked(rowSel);
+            checkedIndex = rowSel;
+        }
         // Cap the list so the card fits between the title strip and the soft-key bar.
         int hostH = this.host.getHeight() > 0 ? this.host.getHeight() : this.c.getResources().getDisplayMetrics().heightPixels;
         int avail = hostH - this.barPx - Ui.dp(this.c, 20.0f + 20.0f + 22.0f + 8.0f);
@@ -265,7 +447,8 @@ final class ChoicePopup {
             LinearLayout.LayoutParams clp = (LinearLayout.LayoutParams) this.column.getChildAt(i).getLayoutParams();
             want += clp.height + clp.topMargin + clp.bottomMargin;
         }
-        this.scroll.getLayoutParams().height = Math.min(want, Math.max(Ui.dp(this.c, ROW_DP) * 3, avail));
+        int cap = Math.min(want, Math.max(Ui.dp(this.c, ROW_DP) * 3, avail));
+        this.scroll.getLayoutParams().height = SmoothScroll.completeHeight(this.column, cap);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         lp.bottomMargin = this.barPx;
         this.host.addView(this.scrim, lp);
@@ -315,7 +498,13 @@ final class ChoicePopup {
         int code = e.getKeyCode();
         if (BaseActivity.isBack(code) || BaseActivity.isMenu(code)) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                dismiss(null);
+                if (this.searchable && BaseActivity.isBack(code) && !this.query.isEmpty()) {
+                    deleteFilter();
+                } else if (this.onBack != null) {
+                    this.onBack.run();
+                } else {
+                    dismiss(null);
+                }
             }
             return true;
         }
@@ -336,7 +525,33 @@ final class ChoicePopup {
             }
             return true;
         }
+        if (this.searchable) {
+            if (BaseActivity.isBack(code)) {
+                if (e.getAction() == KeyEvent.ACTION_UP) {
+                    if (!this.query.isEmpty()) {
+                        deleteFilter();
+                    } else {
+                        dismiss(null);
+                    }
+                }
+                return true;
+            }
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                if (code == KeyEvent.KEYCODE_DEL || code == KeyEvent.KEYCODE_FORWARD_DEL) {
+                    deleteFilter();
+                    return true;
+                }
+                char ch = filterChar(e);
+                if (ch != 0) {
+                    appendFilter(String.valueOf(ch));
+                    return true;
+                }
+            }
+        }
         if (code >= KeyEvent.KEYCODE_1 && code <= KeyEvent.KEYCODE_9) {
+            if (this.searchable) {
+                return true;
+            }
             int i = code - KeyEvent.KEYCODE_1;
             if (e.getAction() == KeyEvent.ACTION_UP && i < this.rows.size()) {
                 pick(i);
@@ -348,5 +563,29 @@ final class ChoicePopup {
             return true;
         }
         return false;
+    }
+
+    private int rowOfData(int dataIndex) {
+        for (int i = 0; i < this.dataOf.size(); i++) {
+            if (this.dataOf.get(i) != null && this.dataOf.get(i) == dataIndex) {
+                return i;
+            }
+        }
+        return Math.max(0, Math.min(dataIndex, this.rows.size() - 1));
+    }
+
+    private static char filterChar(KeyEvent e) {
+        int code = e.getKeyCode();
+        if (code >= KeyEvent.KEYCODE_0 && code <= KeyEvent.KEYCODE_9) {
+            return (char) ('0' + (code - KeyEvent.KEYCODE_0));
+        }
+        if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
+            return (char) ('a' + (code - KeyEvent.KEYCODE_A));
+        }
+        int u = e.getUnicodeChar();
+        if (u > 32 && Character.isDefined(u) && !Character.isISOControl(u)) {
+            return (char) u;
+        }
+        return 0;
     }
 }

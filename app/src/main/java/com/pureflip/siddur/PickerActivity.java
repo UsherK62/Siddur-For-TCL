@@ -11,6 +11,8 @@ public class PickerActivity extends BaseActivity {
     private String kind;
     private boolean picked;
     private RowList rl;
+    /** 0 = Light/Dark, 1 = light themes, 2 = dark themes. Only used for kind "theme". */
+    private int themeStep;
 
 
 
@@ -49,8 +51,8 @@ public class PickerActivity extends BaseActivity {
                 sub = "fontSizeSub";
                 break;
             case "theme":
-                title = "theme";
-                sub = "whichTheme";
+                title = this.themeStep == 0 ? "theme" : (this.themeStep == 2 ? "themesDark" : "themesLight");
+                sub = null;
                 break;
             default:
                 title = "layout";
@@ -89,18 +91,43 @@ public class PickerActivity extends BaseActivity {
                 }
                 break;
             case "theme":
-                for (int i = 0; i < Pal.ALL.length; i++) {
-                    final Pal p = Pal.ALL[i];
-                    boolean on = p.id.equals(this.prefs.theme());
-                    if (on) {
-                        sel = i;
-                    }
-                    addCard(label(Str.get(this.lang, "t_" + p.id), 19.0f, on), swatches(p), new Runnable() {
+                if (this.themeStep == 0) {
+                    boolean dark = Pal.of(this.prefs.theme()).dark;
+                    sel = dark ? 1 : 0;
+                    addCard(label(Str.get(this.lang, "themesLight"), 19.0f, !dark), null, new Runnable() {
                         @Override
                         public void run() {
-                            prefs.theme(p.id);
+                            themeStep = 1;
+                            picked = false;
+                            body.removeAllViews();
+                            build();
                         }
                     });
+                    addCard(label(Str.get(this.lang, "themesDark"), 19.0f, dark), null, new Runnable() {
+                        @Override
+                        public void run() {
+                            themeStep = 2;
+                            picked = false;
+                            body.removeAllViews();
+                            build();
+                        }
+                    });
+                } else {
+                    String[] ids = this.themeStep == 2 ? Pal.DARK : Pal.LIGHT;
+                    for (int i = 0; i < ids.length; i++) {
+                        final Pal p = Pal.of(ids[i]);
+                        boolean on = p.id.equals(this.prefs.theme());
+                        if (on) {
+                            sel = i;
+                        }
+                        addCard(label(Str.get(this.lang, "t_" + p.id), 19.0f, on), swatches(p), new Runnable() {
+                            @Override
+                            public void run() {
+                                prefs.theme(p.id);
+                                themeStep = 0; // so the closing Back finishes, it does not reopen Light/Dark
+                            }
+                        });
+                    }
                 }
                 break;
             case "size": {
@@ -124,7 +151,7 @@ public class PickerActivity extends BaseActivity {
                 break;
             }
             case "nusach":
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < Prefs.NUSACHOS.length; i++) {
                     final String id = Prefs.NUSACHOS[i];
                     boolean on = id.equals(this.prefs.nusach());
                     if (on) {
@@ -273,6 +300,9 @@ public class PickerActivity extends BaseActivity {
                 }
                 picked = true;
                 action.run();
+                if (!picked) {
+                    return; // action opened a nested step (theme Light/Dark)
+                }
                 v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(70L).withEndAction(new Runnable() {
                     @Override
                     public void run() {
@@ -286,6 +316,18 @@ public class PickerActivity extends BaseActivity {
                 }).start();
             }
         };
+    }
+
+    @Override
+    public void onBackPressed() {
+        if ("theme".equals(this.kind) && this.themeStep != 0) {
+            this.themeStep = 0;
+            this.picked = false;
+            this.body.removeAllViews();
+            build();
+            return;
+        }
+        super.onBackPressed();
     }
 
     @Override

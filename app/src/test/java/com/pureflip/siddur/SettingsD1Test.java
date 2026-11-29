@@ -76,7 +76,7 @@ public class SettingsD1Test {
         for (int i = 0; i < keys.length; i++) {
             keys[i] = a.rows.get(i).key;
         }
-        assertArrayEquals(new String[] {"layout", "theme", "fontSize", "nusach", "city", "israel", "language", "about"}, keys);
+        assertArrayEquals(new String[] {"layout", "theme", "fontSize", "tefillahFont", "homeCards", "nusach", "city", "israel", "hideNotes", "language", "about"}, keys);
         View root = a.getWindow().getDecorView();
         for (String en : new String[] {"Display", "Siddur", "General"}) {
             assertNotNull(en, root.findViewWithTag("head:" + en));
@@ -125,7 +125,11 @@ public class SettingsD1Test {
         }
         key(a, KeyEvent.KEYCODE_DPAD_DOWN); // last -> first: back to the very top (first header shows)
         assertEquals(0, focusedIndex(a));
-        assertEquals(0, scroller(a).getScrollY());
+        assertEquals(0, scrollY(scroller(a)));
+    }
+
+    static int scrollY(ScrollView s) {
+        return s instanceof SmoothScroll ? ((SmoothScroll) s).endScrollY() : s.getScrollY();
     }
 
     private ScrollView scroller(SettingsActivity a) {
@@ -140,7 +144,7 @@ public class SettingsD1Test {
         ScrollView s = scroller(a);
         Rect r = new Rect(0, 0, row.getWidth(), row.getHeight());
         ((ViewGroup) s.getChildAt(0)).offsetDescendantRectToMyCoords(row, r);
-        int y = s.getScrollY();
+        int y = scrollY(s);
         assertTrue("row top " + r.top + " above view " + y, r.top >= y);
         assertTrue("row bottom " + r.bottom + " below view " + (y + s.getHeight()), r.bottom + dp(4) <= y + s.getHeight() + 1);
     }
@@ -165,7 +169,7 @@ public class SettingsD1Test {
     @Test
     public void israelSwitchFlipsOnOk() {
         SettingsActivity a = controller().get();
-        while (focusedIndex(a) != 5) {
+        while (focusedIndex(a) != 7) {
             key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         }
         assertFalse(prefs.israel());
@@ -204,7 +208,7 @@ public class SettingsD1Test {
         key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         key(a, KeyEvent.KEYCODE_DPAD_CENTER); // Theme
         assertTrue(a.choice().isShowing());
-        assertEquals(Pal.ALL.length, a.choice().rows.size());
+        assertEquals(2, a.choice().rows.size());
         key(a, KeyEvent.KEYCODE_BACK);
         assertFalse(a.choice().isShowing());
         assertFalse(a.isFinishing());
@@ -217,7 +221,11 @@ public class SettingsD1Test {
         SettingsActivity a = controller().get();
         key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         key(a, KeyEvent.KEYCODE_DPAD_CENTER);
-        a.choice().pick(java.util.Arrays.asList(SettingsActivity.themeOrder()).indexOf("teal"));
+        assertEquals(2, a.choice().rows.size());
+        a.choice().pick(1); // Dark
+        settle();
+        int teal = java.util.Arrays.asList(Pal.DARK).indexOf("teal");
+        a.choice().pick(teal);
         settle();
         assertEquals("teal", prefs.theme());
     }
@@ -225,7 +233,7 @@ public class SettingsD1Test {
     @Test
     public void languagePickerOffersOnlyEnglishAndHebrew() {
         SettingsActivity a = controller().get();
-        while (focusedIndex(a) != 6) {
+        while (focusedIndex(a) != 9) {
             key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         }
         key(a, KeyEvent.KEYCODE_DPAD_CENTER);
@@ -240,12 +248,12 @@ public class SettingsD1Test {
     @Test
     public void cityPopupScrollsAndFitsAboveTheBar() {
         SettingsActivity a = controller().get();
-        while (focusedIndex(a) != 4) {
+        while (focusedIndex(a) != 6) {
             key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         }
         key(a, KeyEvent.KEYCODE_DPAD_CENTER);
         ChoicePopup p = a.choice();
-        assertEquals(Cities.ALL.length, p.rows.size());
+        assertEquals(Cities.ALL.length + 1, p.rows.size()); // Use my location + cities
         View card = (View) p.rows.get(0).getParent().getParent().getParent();
         int[] loc = new int[2];
         card.getLocationInWindow(loc);
@@ -254,9 +262,9 @@ public class SettingsD1Test {
         bar.getLocationInWindow(bl);
         assertTrue("popup bottom " + (loc[1] + card.getHeight()) + " over bar " + bl[1], loc[1] + card.getHeight() <= bl[1]);
         assertTrue(loc[1] >= 0);
-        p.rows.get(Cities.ALL.length - 1).requestFocus();
+        p.rows.get(Cities.ALL.length).requestFocus(); // last city (index 0 is Use my location)
         settle();
-        p.pick(Cities.ALL.length - 1);
+        p.pick(Cities.ALL.length);
         settle();
         assertEquals(Cities.ALL[Cities.ALL.length - 1].id, prefs.city());
     }

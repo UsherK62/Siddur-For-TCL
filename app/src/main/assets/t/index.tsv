@@ -1,4 +1,4 @@
-ashkenaz	shacharis	Metsudah Siddur 1981 (CC BY)
+ashkenaz	shacharis	Metsudah Siddur 1981 (CC BY); Hallel opening bracha Daat Siddur Ashkenaz (PD)
 ashkenaz	mincha	Metsudah Siddur 1981 (CC BY)
 ashkenaz	maariv	Metsudah Siddur 1981 (CC BY)
 ashkenaz	bentching	Metsudah Siddur 1981 (CC BY)
@@ -8,9 +8,9 @@ ashkenaz	b_achrona	Daat Siddur Ashkenaz (Public Domain)
 ashkenaz	b_sights	Daat Siddur Ashkenaz (Public Domain)
 ashkenaz	b_derech	Daat Siddur Ashkenaz (Public Domain)
 ashkenaz	b_hamita	Metsudah Siddur 1981 (CC BY)
-sefard	shacharis	Metsudah Siddur 1981 (CC BY)
+sefard	shacharis	Metsudah Siddur 1981 (CC BY); Hallel from Torat Emet 357 (PD)
 sefard	mincha	Metsudah Siddur 1981 (CC BY)
-sefard	maariv	Metsudah Siddur 1981 (CC BY)
+sefard	maariv	Metsudah Siddur 1981 (CC BY); Kiddush Levana from Torat Emet 357 (PD)
 sefard	bentching	Metsudah Siddur 1981 (CC BY)
 sefard	b_netilas	Metsudah Siddur 1981 (CC BY)
 sefard	b_food	Torat Emet 357 (Public Domain)
@@ -18,9 +18,9 @@ sefard	b_achrona	Torat Emet 357 (Public Domain)
 sefard	b_sights	Torat Emet 357 (Public Domain)
 sefard	b_derech	Torat Emet 357 (Public Domain)
 sefard	b_hamita	Metsudah Siddur 1981 (CC BY)
-edot	shacharis	Shaliehsaboo Edition (CC0)
+edot	shacharis	Shaliehsaboo Edition (CC0), including Hallel
 edot	mincha	Shaliehsaboo Edition (CC0)
-edot	maariv	Shaliehsaboo Edition (CC0)
+edot	maariv	Shaliehsaboo Edition (CC0), including Birkat HaLevana
 edot	bentching	Shaliehsaboo Edition (CC0)
 edot	b_netilas	Shaliehsaboo Edition (CC0)
 edot	b_food	Shaliehsaboo Edition (CC0)
@@ -29,3 +29,13 @@ edot	b_sights	Shaliehsaboo Edition (CC0)
 edot	b_derech	Shaliehsaboo Edition (CC0)
 edot	b_hamita	Shaliehsaboo Edition (CC0)
 *	tehillim	Tanach with Nikkud, tanach.us (Public Domain)
+ari	shacharis	Siddur Chabad, Wikisource via Sefaria
+ari	mincha	Siddur Chabad, Wikisource via Sefaria
+ari	maariv	Siddur Chabad, Wikisource via Sefaria; Sefiras HaOmer from Siddur Torah Ohr 1940 pp. 373-375, Hebrew Wikisource (CC BY-SA 4.0; 1940 scan PD)
+ari	bentching	Siddur Chabad, Wikisource via Sefaria
+ari	b_achrona	Siddur Chabad, Wikisource via Sefaria
+ari	b_derech	Siddur Chabad, Wikisource via Sefaria
+ari	b_hamita	Siddur Chabad, Wikisource via Sefaria
+ari	b_netilas	Siddur Chabad, Wikisource via Sefaria
+ari	b_food	Siddur Chabad, Wikisource via Sefaria
+ari	b_sights	Siddur Chabad, Wikisource via Sefaria
