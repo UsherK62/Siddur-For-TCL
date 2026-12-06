@@ -170,9 +170,15 @@ final class RowList {
             super(context);
         }
 
-        @Override
-        protected void dispatchDraw(Canvas canvas) {
-            canvas.save();
+        /**
+         * Clip applied in dispatchDraw, in content coordinates. View.draw() has
+         * already translated the canvas by (-scrollX, -scrollY), so this rect
+         * must be offset by the current scroll or the bottom of the viewport
+         * is clipped away after a scroll.
+         */
+        Rect contentClipRect() {
+            int scrollX = getScrollX();
+            int scrollY = getScrollY();
             int left = getPaddingLeft();
             int top = getPaddingTop();
             int right = getWidth() - getPaddingRight();
@@ -194,7 +200,7 @@ final class RowList {
                     }
                 }
                 if (column != null) {
-                    int origin = frame.getTop() + column.getTop() - getScrollY();
+                    int origin = frame.getTop() + column.getTop() - scrollY;
                     int lastFull = top;
                     int slop = 2;
                     for (int i = 0; i < column.getChildCount(); i++) {
@@ -204,16 +210,23 @@ final class RowList {
                         int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
                         if (visible >= row.getHeight() - slop && visible > 0) {
                             lastFull = Math.max(lastFull, Math.min(rowBottom, listBottom));
-                        } else if (rowTop < listBottom && visible > 0) {
-                            break;
                         }
+                        // Do not stop at a row that is only sliced at the top
+                        // (it has scrolled off); keep looking for full rows below.
                     }
                     if (lastFull > top) {
                         bottom = Math.min(listBottom, lastFull);
                     }
                 }
             }
-            canvas.clipRect(left, top, right, bottom);
+            return new Rect(left + scrollX, top + scrollY, right + scrollX, bottom + scrollY);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas canvas) {
+            canvas.save();
+            Rect clip = contentClipRect();
+            canvas.clipRect(clip.left, clip.top, clip.right, clip.bottom);
             super.dispatchDraw(canvas);
             canvas.restore();
         }

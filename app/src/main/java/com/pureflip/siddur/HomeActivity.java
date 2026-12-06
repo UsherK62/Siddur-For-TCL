@@ -81,6 +81,7 @@ public class HomeActivity extends BaseActivity {
             Doc.preload(this, this.prefs.nusach(), Names.HOME_DOC[this.nowTef]);
         }
         Ui.preloadSettingsFonts();
+        Reminders.scheduleAll(this);
     }
 
     private int currentFocusIndex() {
@@ -263,6 +264,7 @@ public class HomeActivity extends BaseActivity {
                 intent.putExtra("section", "omer");
                 intent.putExtra("he", Names.HOME_HE[i]);
                 intent.putExtra("en", Names.HOME_EN[i]);
+                this.prefs.omerOpenedDay(ReminderTimes.heKey(Luach.current(this.prefs).hebrewToday()));
             } else if (i == Names.LEVANA) {
                 intent.putExtra("section", "levana");
                 intent.putExtra("he", Names.HOME_HE[i]);

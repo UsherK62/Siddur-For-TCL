@@ -4,6 +4,7 @@
     <!-- Coarse location is only used when the user picks "Use my location" on the city screen.
          Zmanim stay offline once a city is chosen. No internet permission. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
 
     <application
@@ -54,5 +55,30 @@
             android:name=".AboutActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait" />
+        <activity
+            android:name=".ReminderSettingsActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".YahrzeitListActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".YahrzeitEditActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:screenOrientation="portrait" />
+        <activity
+            android:name=".YahrzeitDetailActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:screenOrientation="portrait" />
+
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

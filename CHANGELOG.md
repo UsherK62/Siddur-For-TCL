@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3
+
+What's new:
+- Fixed: after you scrolled the home list (and other lists of the same kind), a growing blank area hid the cards at the bottom.
+- Remember my place: if you leave a tefillah in the middle, the app can ask whether to continue where you were or start from the top (same tefillah, same day, within 30 minutes, and not yet the next zman).
+- Optional zman reminders for Krias Shema, Mincha, Sefiras HaOmer, and Kiddush Levana, each with its own switch (off by default) and a time you choose. They still fire after a reboot.
+- Auto-scroll in a tefillah, from the menu. OK pauses or resumes, 4 and 6 change the speed, and Up or Down stops it.
+- Yahrzeits by Hebrew date, with name, father's name, relation, beis olam, notes, and whether you say Kaddish. Reminders the evening before and in the morning, each of which you can turn off. The list and notifications use the "X ben Y" form when a father's name is set.
+
 ## 0.2.2
 
 What's new:

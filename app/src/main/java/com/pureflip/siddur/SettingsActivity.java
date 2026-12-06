@@ -39,6 +39,7 @@ public class SettingsActivity extends BaseActivity {
     private SetRow lastOpen;
     private Marks.Toggle israelToggle;
     private Marks.Toggle hideNotesToggle;
+    private Marks.Toggle rememberPlaceToggle;
     HomeCardsPopup cardsPopup;
     private LocateCity locate;
 
@@ -154,12 +155,33 @@ public class SettingsActivity extends BaseActivity {
                 hideNotesToggle.setOn(on, true);
             }
         });
+        this.rememberPlaceToggle = new Marks.Toggle(this, this.pal, this.prefs.rememberPlace());
+        add(c, "rememberPlace", this.rememberPlaceToggle, new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean on = !prefs.rememberPlace();
+                prefs.rememberPlace(on);
+                rememberPlaceToggle.setOn(on, true);
+            }
+        });
 
         c = section("כללי", "General", true);
         add(c, "language", text(langName(this.prefs.lang())), new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 pickLang();
+            }
+        });
+        add(c, "reminders", new Marks.Chevron(this, this.pal.ink2, Str.rtl(this.lang)), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                go(ReminderSettingsActivity.class);
+            }
+        });
+        add(c, "yahrzeits", new Marks.Chevron(this, this.pal.ink2, Str.rtl(this.lang)), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                go(YahrzeitListActivity.class);
             }
         });
         add(c, "about", new Marks.Chevron(this, this.pal.ink2, Str.rtl(this.lang)), new View.OnClickListener() {

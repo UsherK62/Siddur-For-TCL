@@ -76,7 +76,7 @@ public class SettingsD1Test {
         for (int i = 0; i < keys.length; i++) {
             keys[i] = a.rows.get(i).key;
         }
-        assertArrayEquals(new String[] {"layout", "theme", "fontSize", "tefillahFont", "homeCards", "nusach", "city", "israel", "hideNotes", "language", "about"}, keys);
+        assertArrayEquals(new String[] {"layout", "theme", "fontSize", "tefillahFont", "homeCards", "nusach", "city", "israel", "hideNotes", "rememberPlace", "language", "reminders", "yahrzeits", "about"}, keys);
         View root = a.getWindow().getDecorView();
         for (String en : new String[] {"Display", "Siddur", "General"}) {
             assertNotNull(en, root.findViewWithTag("head:" + en));
@@ -88,7 +88,7 @@ public class SettingsD1Test {
         prefs.lang("he");
         a = controller().get();
         SetRow r = a.row("layout");
-        assertTrue(r.label.getLeft() > r.value().getLeft());
+        assertTrue(r.labelCol.getLeft() > r.value().getLeft());
     }
 
     @Test
@@ -233,7 +233,7 @@ public class SettingsD1Test {
     @Test
     public void languagePickerOffersOnlyEnglishAndHebrew() {
         SettingsActivity a = controller().get();
-        while (focusedIndex(a) != 9) {
+        while (!"language".equals(a.rows.get(focusedIndex(a)).key)) {
             key(a, KeyEvent.KEYCODE_DPAD_DOWN);
         }
         key(a, KeyEvent.KEYCODE_DPAD_CENTER);

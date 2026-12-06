@@ -41,6 +41,8 @@ final class SetRow extends LinearLayout {
     private boolean open;
     private View value;
     private TextView tint;
+    final LinearLayout labelCol;
+    private final TextView sub;
 
     SetRow(Context c, Pal p, String lang, String key, String text, float restDp, float openDp, float labelSp) {
         super(c);
@@ -68,6 +70,18 @@ final class SetRow extends LinearLayout {
         } else {
             Ui.latin(this.label);
         }
+        this.sub = Ui.line(c, "", 10.5f, p.ink2, Ui.face(lang, 500)).always();
+        this.sub.setVisibility(View.GONE);
+        if (Str.rtl(lang)) {
+            Ui.hebrew(this.sub);
+        } else {
+            Ui.latin(this.sub);
+        }
+        this.labelCol = new LinearLayout(c);
+        this.labelCol.setOrientation(VERTICAL);
+        this.labelCol.setGravity(Gravity.CENTER_VERTICAL | (Str.rtl(lang) ? Gravity.RIGHT : Gravity.LEFT));
+        this.labelCol.addView(this.label, new LinearLayout.LayoutParams(-1, -2));
+        this.labelCol.addView(this.sub, new LinearLayout.LayoutParams(-1, -2));
         layoutChildren(null);
     }
 
@@ -106,6 +120,16 @@ final class SetRow extends LinearLayout {
         return this.value;
     }
 
+    void setSub(String text) {
+        if (text == null || text.length() == 0) {
+            this.sub.setText("");
+            this.sub.setVisibility(View.GONE);
+        } else {
+            this.sub.setText(text);
+            this.sub.setVisibility(View.VISIBLE);
+        }
+    }
+
     private void layoutChildren(View v) {
         removeAllViews();
         LinearLayout.LayoutParams grow = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
@@ -115,9 +139,9 @@ final class SetRow extends LinearLayout {
                 wrap.rightMargin = Ui.dp(getContext(), 8.0f);
                 addView(v, wrap);
             }
-            addView(this.label, grow);
+            addView(this.labelCol, grow);
         } else {
-            addView(this.label, grow);
+            addView(this.labelCol, grow);
             if (v != null) {
                 wrap.leftMargin = Ui.dp(getContext(), 8.0f);
                 addView(v, wrap);

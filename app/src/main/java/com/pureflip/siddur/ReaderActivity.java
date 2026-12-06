@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.SpannableStringBuilder;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
@@ -48,6 +50,28 @@ public class ReaderActivity extends BaseActivity {
     private final List<Integer> vis = new ArrayList<>();
     private final Set<Integer> expanded = new HashSet<>();
     private int pendingPara = -1;
+    private boolean autoRunning;
+    private boolean autoPaused;
+    private int autoSpeed;
+    private TextView autoMark;
+    private final Handler autoHandler = new Handler(Looper.getMainLooper());
+    private final Runnable autoTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!autoRunning || autoPaused || list == null) {
+                return;
+            }
+            int[] px = {1, 2, 4, 7, 11};
+            int step = px[Math.max(0, Math.min(4, autoSpeed))];
+            list.scrollListBy(step);
+            if (atEnd()) {
+                stopAutoScroll();
+                prefs.clearPlace();
+                return;
+            }
+            autoHandler.postDelayed(this, 40);
+        }
+    };
 
 
 
@@ -114,6 +138,12 @@ public class ReaderActivity extends BaseActivity {
         LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(-2, -2);
         layoutParams.leftMargin = Ui.dp(this, 7.0f);
         linearLayout2.addView(this.progText, layoutParams);
+        TextView mark = Ui.line(this, "", 9.5f, this.pal.acc, Ui.plexSemi);
+        this.autoMark = mark;
+        mark.setVisibility(View.GONE);
+        LinearLayout.LayoutParams markLp = new LinearLayout.LayoutParams(-2, -2);
+        markLp.leftMargin = Ui.dp(this, 6.0f);
+        linearLayout2.addView(this.autoMark, markLp);
         linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(-1, -2));
         ListView listView = new ListView(this);
         this.list = listView;
@@ -196,6 +226,10 @@ public class ReaderActivity extends BaseActivity {
                     loadingView.setVisibility(View.GONE);
                 }
                 updateProgress(false);
+                if ("omer".equals(getIntent().getStringExtra("section"))) {
+                    prefs.omerOpenedDay(ReminderTimes.heKey(Luach.current(prefs).hebrewToday()));
+                }
+                maybeOfferResume();
             }
         });
     }
@@ -207,6 +241,13 @@ public class ReaderActivity extends BaseActivity {
             return;
         }
         bundle.putInt("para", this.vis.get(this.cur).intValue());
+    }
+
+    @Override
+    protected void onPause() {
+        stopAutoScroll();
+        saveOrClearPlace();
+        super.onPause();
     }
 
     @Override
@@ -802,6 +843,18 @@ public class ReaderActivity extends BaseActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (this.autoRunning && (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
+            stopAutoScroll();
+            return true;
+        }
+        if (this.autoRunning && keyCode == KeyEvent.KEYCODE_4) {
+            changeAutoSpeed(-1);
+            return true;
+        }
+        if (this.autoRunning && keyCode == KeyEvent.KEYCODE_6) {
+            changeAutoSpeed(1);
+            return true;
+        }
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 step(1);
@@ -830,6 +883,16 @@ public class ReaderActivity extends BaseActivity {
 
     @Override
     protected boolean onOkKey() {
+        if (this.autoRunning) {
+            this.autoPaused = !this.autoPaused;
+            if (this.autoPaused) {
+                this.autoHandler.removeCallbacks(this.autoTick);
+            } else {
+                this.autoHandler.post(this.autoTick);
+            }
+            updateAutoMark();
+            return true;
+        }
         if (this.d == null) {
             return true;
         }
@@ -883,6 +946,12 @@ public class ReaderActivity extends BaseActivity {
             @Override
             public void run() {
                 ReaderActivity.this.jumpTo(0);
+            }
+        });
+        newPopup.ui(Str.get(this.lang, "autoScroll"), new Runnable() {
+            @Override
+            public void run() {
+                ReaderActivity.this.startAutoScroll();
             }
         });
         newPopup.show(0);
@@ -976,5 +1045,101 @@ public class ReaderActivity extends BaseActivity {
         bookmark.title = stringExtra;
         this.prefs.addBookmark(bookmark);
         flash(Str.get(this.lang, "bookmarkAdded"));
+    }
+
+    private void maybeOfferResume() {
+        if (!this.prefs.rememberPlace() || this.pendingPara >= 0) {
+            return;
+        }
+        Luach luach = Luach.current(this.prefs);
+        if (!PlaceMemory.canResume(this.prefs.placeDoc(), this.doc, this.prefs.placePara(),
+                this.prefs.placeHeDay(), ReminderTimes.heKey(luach.hebrewToday()),
+                this.prefs.placeAt(), System.currentTimeMillis(),
+                this.prefs.placeSlot(), luach.dailySlot())) {
+            return;
+        }
+        final int para = this.prefs.placePara();
+        Popup p = newPopup(null);
+        p.ui(Str.get(this.lang, "continueHere"), new Runnable() {
+            @Override
+            public void run() {
+                int at = visIndexOf(para);
+                if (at >= 0) {
+                    jumpTo(at);
+                }
+            }
+        });
+        p.ui(Str.get(this.lang, "fromStart"), new Runnable() {
+            @Override
+            public void run() {
+                prefs.clearPlace();
+                jumpTo(0);
+            }
+        });
+        p.show(0);
+    }
+
+    private void saveOrClearPlace() {
+        if (!this.prefs.rememberPlace() || this.d == null || this.vis.isEmpty()) {
+            return;
+        }
+        if (atEnd()) {
+            this.prefs.clearPlace();
+            return;
+        }
+        int para = this.cur >= 0 && this.cur < this.vis.size() ? this.vis.get(this.cur).intValue() : 0;
+        if (para <= this.from) {
+            this.prefs.clearPlace();
+            return;
+        }
+        Luach luach = Luach.current(this.prefs);
+        this.prefs.savePlace(this.doc, para, luach.dailySlot(),
+                ReminderTimes.heKey(luach.hebrewToday()), System.currentTimeMillis());
+    }
+
+    private boolean atEnd() {
+        return this.vis.isEmpty() || this.cur >= this.vis.size() - 1;
+    }
+
+    void startAutoScroll() {
+        if (this.d == null || this.list == null) {
+            return;
+        }
+        this.autoSpeed = this.prefs.autoScrollSpeed();
+        this.autoRunning = true;
+        this.autoPaused = false;
+        updateAutoMark();
+        this.autoHandler.removeCallbacks(this.autoTick);
+        this.autoHandler.post(this.autoTick);
+    }
+
+    void stopAutoScroll() {
+        this.autoRunning = false;
+        this.autoPaused = false;
+        this.autoHandler.removeCallbacks(this.autoTick);
+        updateAutoMark();
+    }
+
+    boolean autoScrollRunning() {
+        return this.autoRunning;
+    }
+
+    private void changeAutoSpeed(int delta) {
+        this.autoSpeed = Math.max(0, Math.min(4, this.autoSpeed + delta));
+        this.prefs.autoScrollSpeed(this.autoSpeed);
+        updateAutoMark();
+    }
+
+    private void updateAutoMark() {
+        if (this.autoMark == null) {
+            return;
+        }
+        if (!this.autoRunning) {
+            this.autoMark.setVisibility(View.GONE);
+            this.autoMark.setText("");
+            return;
+        }
+        this.autoMark.setVisibility(View.VISIBLE);
+        this.autoMark.setText((this.autoPaused ? "❚❚ " : "▶ ") + (this.autoSpeed + 1));
     }
 }

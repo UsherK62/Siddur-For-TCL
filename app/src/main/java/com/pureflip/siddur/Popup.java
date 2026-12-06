@@ -56,7 +56,7 @@ final class Popup {
         linearLayout.setClickable(true);
         linearLayout.setPadding(0, Ui.dp(context, 8.0f), 0, Ui.dp(context, 8.0f));
         if (str2 != null) {
-            TextView line = Ui.line(context, str2, 15.0f, pal.ink, Ui.face(str, 700));
+            TextView line = Ui.line(context, str2, 14.0f, pal.ink, Ui.face(str, 700)).always();
             if (Str.rtl(str)) {
                 Ui.hebrew(line);
             } else {

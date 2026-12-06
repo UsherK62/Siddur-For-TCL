@@ -4,7 +4,7 @@ A siddur for keypad flip phones, made for the TCL Flip 2 running PureFlip. It wo
 
 There are no ads, and the app does not use the internet. Coarse location is optional, only if you ask the app to snap to the nearest city; zmanim stay offline once a city is chosen.
 
-This is version 0.2.2 (package `com.pureflip.siddur`). It runs on Android 5.0 and up, and it targets Android 11.
+This is version 0.2.3 (package `com.pureflip.siddur`). It runs on Android 5.0 and up, and it targets Android 11.
 
 ## Features
 
@@ -20,6 +20,10 @@ This is version 0.2.2 (package `com.pureflip.siddur`). It runs on Android 5.0 an
   - The menu jumps to any section.
 - **Tehillim** by day of the month, day of the week, or by perek.
 - **Bookmarks:** save your place from the menu and come back to it from the home screen.
+- **Remember my place:** if you leave a tefillah in the middle, the app can offer to continue where you were.
+- **Reminders:** optional reminders for Krias Shema, Mincha, Sefiras HaOmer, and Kiddush Levana, with a time you choose, plus yahrzeit reminders.
+- **Auto-scroll** in the reader, from the menu, with a speed you can change.
+- **Yahrzeits** by Hebrew date, with name, family details, and reminders the evening before and in the morning.
 - **Zmanim** are figured for the city you pick. Turn on In Israel for the calendar used in Israel.
 - **Display:**
   - Four home screen layouts: carousel, split, contents, and list.

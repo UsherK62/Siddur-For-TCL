@@ -407,4 +407,30 @@ final class Luach {
         }
         return sb.toString();
     }
+
+    ComprehensiveZmanimCalendar zmanimFor(LocalDate localDate) {
+        return zc(localDate);
+    }
+
+    /** Hebrew date at {@code when}, rolling at tzeis (8.5°), same rule as {@link #hebrewToday()}. */
+    JewishCalendar hebrewOn(Instant when) {
+        ZoneId zone = this.now.getZone();
+        LocalDate localDate = when.atZone(zone).toLocalDate();
+        Instant tzais = zc(localDate).getTzaisGeonim8Point5Degrees();
+        if (tzais != null && !when.isBefore(tzais)) {
+            localDate = localDate.plusDays(1L);
+        }
+        return jc(localDate);
+    }
+
+    boolean isLavanaAt(Instant when, String nusach) {
+        JewishCalendar day = hebrewOn(when);
+        if (levanaRestricted(day)) {
+            return false;
+        }
+        boolean late7 = "ari".equals(nusach) || "sefard".equals(nusach);
+        Instant start = late7 ? day.getTchilasZmanKidushLevana7Days() : day.getTchilasZmanKidushLevana3Days();
+        Instant end = day.getSofZmanKidushLevanaBetweenMoldos();
+        return start != null && end != null && !when.isBefore(start) && when.isBefore(end);
+    }
 }

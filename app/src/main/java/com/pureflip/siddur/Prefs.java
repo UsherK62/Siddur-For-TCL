@@ -400,4 +400,93 @@ final class Prefs {
         }
         saveBookmarks(bookmarks);
     }
+
+    boolean rememberPlace() {
+        return bool("rememberPlace", true);
+    }
+
+    void rememberPlace(boolean on) {
+        this.sp.edit().putBoolean("rememberPlace", on).apply();
+    }
+
+    boolean remindShema() { return bool("remindShema", false); }
+    void remindShema(boolean on) { this.sp.edit().putBoolean("remindShema", on).apply(); }
+    boolean remindMincha() { return bool("remindMincha", false); }
+    void remindMincha(boolean on) { this.sp.edit().putBoolean("remindMincha", on).apply(); }
+    boolean remindOmer() { return bool("remindOmer", false); }
+    void remindOmer(boolean on) { this.sp.edit().putBoolean("remindOmer", on).apply(); }
+    boolean remindLevana() { return bool("remindLevana", false); }
+    void remindLevana(boolean on) { this.sp.edit().putBoolean("remindLevana", on).apply(); }
+
+    static final int[] SHEMA_LEAD = {5, 10, 15, 30, 45, 60};
+    static final int[] MINCHA_LEAD = {10, 15, 20, 30, 45, 60};
+    static final int[] AFTER_TZEIS = {0, 15, 30, 60};
+
+    private static int pickNum(int v, int[] allowed, int def) {
+        for (int a : allowed) {
+            if (a == v) {
+                return v;
+            }
+        }
+        return def;
+    }
+
+    int shemaLeadMin() { return pickNum(num("shemaLeadMin", 15), SHEMA_LEAD, 15); }
+    void shemaLeadMin(int n) { this.sp.edit().putInt("shemaLeadMin", pickNum(n, SHEMA_LEAD, 15)).apply(); }
+    int minchaLeadMin() { return pickNum(num("minchaLeadMin", 20), MINCHA_LEAD, 20); }
+    void minchaLeadMin(int n) { this.sp.edit().putInt("minchaLeadMin", pickNum(n, MINCHA_LEAD, 20)).apply(); }
+    int omerAfterMin() { return pickNum(num("omerAfterMin", 0), AFTER_TZEIS, 0); }
+    void omerAfterMin(int n) { this.sp.edit().putInt("omerAfterMin", pickNum(n, AFTER_TZEIS, 0)).apply(); }
+    int levanaAfterMin() { return pickNum(num("levanaAfterMin", 0), AFTER_TZEIS, 0); }
+    void levanaAfterMin(int n) { this.sp.edit().putInt("levanaAfterMin", pickNum(n, AFTER_TZEIS, 0)).apply(); }
+
+    boolean yahrzeitEve() { return bool("yahrzeitEve", true); }
+    void yahrzeitEve(boolean on) { this.sp.edit().putBoolean("yahrzeitEve", on).apply(); }
+    boolean yahrzeitDay() { return bool("yahrzeitDay", true); }
+    void yahrzeitDay(boolean on) { this.sp.edit().putBoolean("yahrzeitDay", on).apply(); }
+
+    int autoScrollSpeed() { return num("autoScrollSpeed", 2); }
+    void autoScrollSpeed(int n) {
+        if (n < 0) n = 0;
+        if (n > 4) n = 4;
+        this.sp.edit().putInt("autoScrollSpeed", n).apply();
+    }
+
+    String omerOpenedDay() { return str("omerOpenedDay", ""); }
+    void omerOpenedDay(String day) { this.sp.edit().putString("omerOpenedDay", day).apply(); }
+
+    void savePlace(String doc, int para, int slot, String heDay, long at) {
+        this.sp.edit()
+                .putString("placeDoc", doc)
+                .putInt("placePara", para)
+                .putInt("placeSlot", slot)
+                .putString("placeHeDay", heDay)
+                .putLong("placeAt", at)
+                .apply();
+    }
+
+    void clearPlace() {
+        this.sp.edit()
+                .remove("placeDoc")
+                .remove("placePara")
+                .remove("placeSlot")
+                .remove("placeHeDay")
+                .remove("placeAt")
+                .apply();
+    }
+
+    String placeDoc() { return str("placeDoc", ""); }
+    int placePara() { return num("placePara", -1); }
+    int placeSlot() { return num("placeSlot", -1); }
+    String placeHeDay() { return str("placeHeDay", ""); }
+    long placeAt() {
+        try {
+            return this.sp.getLong("placeAt", 0L);
+        } catch (ClassCastException e) {
+            return 0L;
+        }
+    }
+
+    String yahrzeitsRaw() { return str("yahrzeits", ""); }
+    void yahrzeitsRaw(String raw) { this.sp.edit().putString("yahrzeits", raw).apply(); }
 }
