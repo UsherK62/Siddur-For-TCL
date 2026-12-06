@@ -50,6 +50,9 @@ public class ReaderActivity extends BaseActivity {
     private final List<Integer> vis = new ArrayList<>();
     private final Set<Integer> expanded = new HashSet<>();
     private int pendingPara = -1;
+    /** 0 none, 1 resume dialog is up, 2 help opened from the resume dialog. */
+    private int resumeHelp;
+    private boolean switchingToHelp;
     private boolean autoRunning;
     private boolean autoPaused;
     private int autoSpeed;
@@ -919,7 +922,54 @@ public class ReaderActivity extends BaseActivity {
     }
 
     @Override
+    protected void onOverlayOpen() {
+        if (this.resumeHelp == 1) {
+            enableHelpKey();
+            return;
+        }
+        super.onOverlayOpen();
+    }
+
+    @Override
+    protected void onOverlayClose() {
+        if (this.switchingToHelp) {
+            return;
+        }
+        boolean reoffer = this.resumeHelp == 2;
+        this.resumeHelp = 0;
+        super.onOverlayClose();
+        restoreReaderMenu();
+        if (reoffer && this.barRight != null) {
+            this.barRight.post(new Runnable() {
+                @Override
+                public void run() {
+                    if (!isFinishing() && (popup == null || !popup.isShowing())) {
+                        maybeOfferResume();
+                    }
+                }
+            });
+        }
+    }
+
+    private void restoreReaderMenu() {
+        claimLeftKey(Str.get(this.lang, "menu"));
+    }
+
+    private void showResumeHelp() {
+        this.switchingToHelp = true;
+        this.resumeHelp = 2;
+        claimLeftKey(null);
+        Popup help = newPopup(Str.get(this.lang, "rememberPlace")).message(Help.item(this.lang, "resume"));
+        this.switchingToHelp = false;
+        help.show(0);
+    }
+
+    @Override
     protected void onMenuKey() {
+        if (this.resumeHelp == 1 && helpKeyEnabled()) {
+            showResumeHelp();
+            return;
+        }
         if (this.d == null) {
             return;
         }
@@ -954,7 +1004,23 @@ public class ReaderActivity extends BaseActivity {
                 ReaderActivity.this.startAutoScroll();
             }
         });
+        addHelpItem(newPopup);
         newPopup.show(0);
+    }
+
+    @Override
+    protected String helpItemKey() {
+        return this.autoRunning ? "autoScroll" : super.helpItemKey();
+    }
+
+    @Override
+    protected String helpScreenKey() {
+        return "reader";
+    }
+
+    @Override
+    protected boolean helpOffersFullPage() {
+        return true;
     }
 
     private void showSections() {
@@ -1047,6 +1113,35 @@ public class ReaderActivity extends BaseActivity {
         flash(Str.get(this.lang, "bookmarkAdded"));
     }
 
+    /** The section heading that contains {@code para}, or empty if none. */
+    private String headingAt(int para) {
+        int at = para;
+        while (at >= this.from && this.d != null && at < this.d.items.size()) {
+            Doc.Item item = this.d.items.get(at);
+            if (item.heading) {
+                return item.plain == null ? "" : item.plain;
+            }
+            at--;
+        }
+        return "";
+    }
+
+    /**
+     * The section or tefillah name the saved place is in. Uses the heading
+     * text from the tefillah itself (often Hebrew); does not invent wording.
+     */
+    String resumePlaceLine(int para) {
+        String heading = headingAt(para);
+        if (!heading.isEmpty()) {
+            return heading;
+        }
+        String he = getIntent().getStringExtra("he");
+        if (he == null) {
+            he = Names.docHe(this.doc);
+        }
+        return he == null ? "" : he;
+    }
+
     private void maybeOfferResume() {
         if (!this.prefs.rememberPlace() || this.pendingPara >= 0) {
             return;
@@ -1059,7 +1154,9 @@ public class ReaderActivity extends BaseActivity {
             return;
         }
         final int para = this.prefs.placePara();
-        Popup p = newPopup(null);
+        this.resumeHelp = 1;
+        Popup p = newPopup(Str.get(this.lang, "continueQ"));
+        p.place(resumePlaceLine(para));
         p.ui(Str.get(this.lang, "continueHere"), new Runnable() {
             @Override
             public void run() {

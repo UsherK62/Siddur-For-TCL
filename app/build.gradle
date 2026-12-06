@@ -11,8 +11,8 @@ android {
         applicationId 'com.pureflip.siddur'
         minSdk 21
         targetSdk 30
-        versionCode 6
-        versionName '0.2.4'
+        versionCode 7
+        versionName '0.2.5'
         // Pure Java, no native libraries; runs on armeabi-v7a devices (TCL Flip 2).
     }
 

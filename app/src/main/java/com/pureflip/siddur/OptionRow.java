@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -15,7 +16,7 @@ import android.view.View;
 import android.view.animation.DecelerateInterpolator;
 
 /**
- * One popup option drawn as a single View (radio mark, label, optional colour dots, focus gradient + ring).
+ * One popup option drawn as a single View (radio mark, label, optional colour dots, optional value, chevron, focus gradient + ring).
  * A city list is 33 of these instead of 33 x (LinearLayout + TextView + mark), which matters on a weak phone:
  * the popup opens with a fraction of the views to create, measure and lay out. Nothing is allocated in onDraw.
  */
@@ -48,6 +49,10 @@ final class OptionRow extends View {
     private float textW;
     private float avail;
     private final Marquee marquee = new Marquee(this);
+    private boolean submenu;
+    private final Path chevron = new Path();
+    private String value;
+    private final TextPaint vp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     OptionRow(Context c, Pal p, String lang, String text, int[] dots) {
         super(c);
@@ -65,6 +70,9 @@ final class OptionRow extends View {
         this.tp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13.5f, c.getResources().getDisplayMetrics()));
         this.tp.setColor(p.ink);
         this.tp.setTypeface(this.faceRest);
+        this.vp.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12.5f, c.getResources().getDisplayMetrics()));
+        this.vp.setColor(p.ink2);
+        this.vp.setTypeface(this.faceRest);
         this.ring.setStyle(Paint.Style.STROKE);
         this.ring.setStrokeWidth(Ui.dp(c, 1.5f));
         this.ring.setColor(p.ring);
@@ -86,6 +94,48 @@ final class OptionRow extends View {
             this.on = v;
             invalidate();
         }
+    }
+
+    /** A small chevron on the far side: this option opens another list (e.g. Light / Dark). */
+    void setSubmenu(boolean v) {
+        if (this.submenu != v) {
+            this.submenu = v;
+            ellipsize(getWidth());
+            invalidate();
+        }
+    }
+
+    boolean hasSubmenu() {
+        return this.submenu;
+    }
+
+    /** A short trailing label on the far side, inward of the chevron (e.g. "Purple"). */
+    void setValue(String v) {
+        if (v != null && v.length() == 0) {
+            v = null;
+        }
+        if ((this.value == null) ? v != null : !this.value.equals(v)) {
+            this.value = v;
+            String desc = this.text;
+            if (this.value != null) {
+                desc = desc + ", " + this.value;
+            }
+            setContentDescription(desc);
+            ellipsize(getWidth());
+            invalidate();
+        }
+    }
+
+    String value() {
+        return this.value;
+    }
+
+    int[] dots() {
+        return this.dots;
+    }
+
+    private float chevronW() {
+        return this.submenu ? Ui.dp(getContext(), 8.0f) : 0;
     }
 
     @Override
@@ -153,11 +203,44 @@ final class OptionRow extends View {
         return this.dots == null ? 0 : this.dots.length * this.dotD + (this.dots.length - 1) * Ui.dp(getContext(), 2.0f);
     }
 
+    private float valueWidth() {
+        return this.value == null ? 0 : this.vp.measureText(this.value);
+    }
+
+    /** Tight gap between dots, the colour name, and the chevron (matches the Settings theme row). */
+    private float trailGap() {
+        return Ui.dp(getContext(), 4.0f);
+    }
+
+    private float trailingWidth() {
+        float w = 0;
+        if (this.dots != null) {
+            w += dotsWidth();
+        }
+        float vw = valueWidth();
+        if (vw > 0) {
+            if (w > 0) {
+                w += trailGap();
+            }
+            w += vw;
+        }
+        float chev = chevronW();
+        if (chev > 0) {
+            if (w > 0) {
+                w += trailGap();
+            }
+            w += chev;
+        }
+        return w;
+    }
+
     private void ellipsize(int w) {
         if (w <= 0) {
             return;
         }
-        float avail = w - 2 * this.pad - 2 * this.radioR - this.gap - (this.dots == null ? 0 : dotsWidth() + this.gap);
+        float trail = trailingWidth();
+        float avail = w - 2 * this.pad - 2 * this.radioR - this.gap
+                - (trail > 0 ? trail + this.gap : 0);
         this.avail = Math.max(0, avail);
         this.textW = this.tp.measureText(this.text);
         this.ell = TextUtils.ellipsize(this.text, this.tp, this.avail, TextUtils.TruncateAt.END);
@@ -229,11 +312,50 @@ final class OptionRow extends View {
         if (clip) {
             c.restore();
         }
-        // colour dots on the far side
+        // Far side, outward in: dots, colour name, chevron. Mirrored in RTL (chevron outermost).
+        this.mark.setShader(null);
+        float edge = this.rtl ? this.pad : w - this.pad;
+        if (this.submenu) {
+            float cw = chevronW();
+            float ch = Ui.dp(getContext(), 10.0f);
+            float a = Ui.dp(getContext(), 2.0f);
+            float cx = this.rtl ? edge : edge - cw;
+            float y0 = cy - ch / 2.0f;
+            this.chevron.rewind();
+            if (this.rtl) {
+                this.chevron.moveTo(cx + cw - a, y0 + a);
+                this.chevron.lineTo(cx + a, cy);
+                this.chevron.lineTo(cx + cw - a, y0 + ch - a);
+            } else {
+                this.chevron.moveTo(cx + a, y0 + a);
+                this.chevron.lineTo(cx + cw - a, cy);
+                this.chevron.lineTo(cx + a, y0 + ch - a);
+            }
+            this.mark.setStyle(Paint.Style.STROKE);
+            this.mark.setStrokeWidth(Ui.dp(getContext(), 1.4f));
+            this.mark.setStrokeCap(Paint.Cap.ROUND);
+            this.mark.setStrokeJoin(Paint.Join.ROUND);
+            this.mark.setColor(this.p.ink2);
+            c.drawPath(this.chevron, this.mark);
+            edge = this.rtl ? cx + cw + trailGap() : cx - trailGap();
+        }
+        if (this.value != null) {
+            float vw = valueWidth();
+            float vBase = cy - (this.vp.descent() + this.vp.ascent()) / 2.0f;
+            if (this.rtl) {
+                this.vp.setTextAlign(Paint.Align.LEFT);
+                c.drawText(this.value, edge, vBase, this.vp);
+                edge += vw + trailGap();
+            } else {
+                this.vp.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(this.value, edge, vBase, this.vp);
+                edge -= vw + trailGap();
+            }
+        }
         if (this.dots != null) {
             float d = this.dotD;
             float step = d + Ui.dp(getContext(), 2.0f);
-            float x = this.rtl ? this.pad + d / 2.0f : w - this.pad - dotsWidth() + d / 2.0f;
+            float x = this.rtl ? edge + d / 2.0f : edge - dotsWidth() + d / 2.0f;
             for (int col : this.dots) {
                 this.mark.setStyle(Paint.Style.FILL);
                 this.mark.setColor(col);

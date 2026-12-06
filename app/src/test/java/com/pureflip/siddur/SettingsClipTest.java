@@ -93,18 +93,20 @@ public class SettingsClipTest {
         assertTrue("General card has a row", firstRow != null);
 
         int listH = s.getHeight();
-        // Put 4 px of the General card in the viewport so the header is fully
-        // on screen but no row of that card fully fits — the phone's remaining
-        // cap case (v024-down-10.png).
-        int target = head.getBottom() + 4 - listH;
+        int listBottom = contentBottom(s);
+        // Put 4 px of the General card in the content viewport (above the
+        // cue band) so the header is fully on screen but no row of that card
+        // fully fits — the phone's remaining cap case (v024-down-10.png).
+        int target = head.getBottom() + 4 - listBottom;
         assertTrue("can scroll to a lonely-header position, target=" + target
-                        + " headTop=" + head.getTop() + " listH=" + listH,
+                        + " headTop=" + head.getTop() + " listH=" + listH
+                        + " listBottom=" + listBottom,
                 target > 0 && target <= head.getTop());
         s.scrollToY(target, false);
         SettingsD1Test.settle();
+        listBottom = contentBottom(s);
 
         int origin = content.getTop() + Math.round(content.getTranslationY()) - s.getScrollY();
-        int listBottom = listH - s.getPaddingBottom();
         int headTop = head.getTop() + origin;
         int headBottom = head.getBottom() + origin;
         int rowBottom = firstRow.getBottom() + card.getTop() + origin;
@@ -131,13 +133,15 @@ public class SettingsClipTest {
         SetRow row = a.rows.get(10);
         ViewGroup content = (ViewGroup) a.scroll.getChildAt(0);
         int origin = content.getTop() + Math.round(content.getTranslationY()) - a.scroll.getScrollY();
-        int listBottom = a.scroll.getHeight() - a.scroll.getPaddingBottom();
+        int listBottom = contentBottom(a.scroll);
+        int listTop = contentTop(a.scroll);
         int top = row.getTop() + ((View) row.getParent()).getTop() + origin;
         int bottom = top + row.getHeight();
         assertTrue("Language must be fully on screen when focused; top=" + top
-                        + " bottom=" + bottom + " listBottom=" + listBottom
+                        + " bottom=" + bottom + " listTop=" + listTop
+                        + " listBottom=" + listBottom
                         + " virtY=" + a.scroll.endScrollY(),
-                top >= -2 && bottom <= listBottom + 2);
+                top >= listTop - 2 && bottom <= listBottom + 2);
         assertNoCardSliver(a, "languageFocused");
         a.finish();
     }
@@ -151,19 +155,20 @@ public class SettingsClipTest {
         View firstRow = firstTallChild(card);
         assertTrue("General card has a row", card != null && firstRow != null);
         int listH = s.getHeight();
+        int listBottom = contentBottom(s);
         int peek = Ui.minPeek(s.getContext()) + 8;
-        int target = card.getTop() + firstRow.getTop() + peek - listH;
+        int target = card.getTop() + firstRow.getTop() + peek - listBottom;
         assertTrue("can scroll to a peek position, target=" + target, target > 0);
         s.scrollToY(target, false);
         SettingsD1Test.settle();
+        listBottom = contentBottom(s);
         int origin = content.getTop() + Math.round(content.getTranslationY()) - s.getScrollY();
-        int listBottom = listH - s.getPaddingBottom();
         int rowTop = firstRow.getTop() + card.getTop() + origin;
         int visible = listBottom - rowTop;
         assertTrue("Language peeks by about " + peek + " px, visible=" + visible, visible >= Ui.minPeek(s.getContext()));
         Rect clip = s.contentClipRect();
         int clipBottom = clip.bottom - s.getScrollY();
-        assertTrue("clip fills to the bar when a real row peeks; clipBottom="
+        assertTrue("clip fills to the content edge (above the cue) when a real row peeks; clipBottom="
                         + clipBottom + " listBottom=" + listBottom,
                 clipBottom >= listBottom - 2);
         assertNoCardSliver(a, "generalRowPeek");
@@ -181,8 +186,9 @@ public class SettingsClipTest {
         Rect clip = s.contentClipRect();
         // mScrollY stays 0; translation carries the offset. The clip is in
         // content space, so with scrollY=0 its top is the padding (~0).
-        assertTrue("clip=" + clip + " virtY=" + virt,
-                clip.top == s.getPaddingTop() + s.getScrollY());
+        int expectTop = s.getPaddingTop() + (s.moreAbove() ? s.cueReserve() : 0) + s.getScrollY();
+        assertTrue("clip=" + clip + " virtY=" + virt + " expectTop=" + expectTop,
+                clip.top == expectTop);
         assertTrue("clip bottom stays in the visible window; clip=" + clip,
                 clip.bottom > clip.top && clip.bottom <= s.getScrollY() + s.getHeight());
         a.finish();
@@ -201,7 +207,7 @@ public class SettingsClipTest {
         ViewGroup content = (ViewGroup) s.getChildAt(0);
         Rect clip = s.contentClipRect();
         int origin = content.getTop() + Math.round(content.getTranslationY()) - s.getScrollY();
-        int listBottom = s.getHeight() - s.getPaddingBottom();
+        int listBottom = contentBottom(s);
         int slop = 2;
         for (int i = 0; i < content.getChildCount(); i++) {
             View v = content.getChildAt(i);
@@ -240,7 +246,7 @@ public class SettingsClipTest {
             }
             if (!anyFull && anyPeek) {
                 int clipBottom = clip.bottom - s.getScrollY();
-                assertTrue("substantial peek should fill to the bar; clip=" + clip
+                assertTrue("substantial peek should fill to the content edge; clip=" + clip
                                 + " listBottom=" + listBottom + " card=" + tag,
                         clipBottom >= listBottom - slop);
             } else if (!anyFull && cardTop < listBottom) {
@@ -393,5 +399,23 @@ public class SettingsClipTest {
         return Math.abs(Color.red(a) - Color.red(b)) < 12
                 && Math.abs(Color.green(a) - Color.green(b)) < 12
                 && Math.abs(Color.blue(a) - Color.blue(b)) < 12;
+    }
+
+    /** Content viewport bottom, above a reserved cue band when more is below. */
+    static int contentBottom(SmoothScroll s) {
+        int bottom = s.getHeight() - s.getPaddingBottom();
+        if (s.moreBelow()) {
+            bottom -= s.cueReserve();
+        }
+        return bottom;
+    }
+
+    /** Content viewport top, below a reserved cue band when more is above. */
+    static int contentTop(SmoothScroll s) {
+        int top = s.getPaddingTop();
+        if (s.moreAbove()) {
+            top += s.cueReserve();
+        }
+        return top;
     }
 }

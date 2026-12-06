@@ -11,18 +11,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Zman reminder switches with a time on each row that is on. OK on an on row
- * opens the time picker; Left or Right flips the switch (so a reminder can be
- * turned off). Yahrzeit evening / morning are on/off only.
+ * Zman reminder switches. OK toggles the focused reminder on or off.
+ * The left soft key, labelled {@code Set time} / {@code קבע זמן}, opens the
+ * time picker on rows that have an adjustable time (not yahrzeit evening or
+ * morning). This screen owns the left key via {@link #claimLeftKey}, so Help
+ * does not appear here. Picking a time also turns the reminder on.
  */
 public class ReminderSettingsActivity extends BaseActivity {
-    private final List<Row> rows = new ArrayList<>();
+    final List<Row> rows = new ArrayList<>();
     private LinearLayout card;
 
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        setMenuVisible(false);
         setHeaderUi("reminders");
         RowList.ClipScroll sv = new RowList.ClipScroll(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -44,6 +45,7 @@ public class ReminderSettingsActivity extends BaseActivity {
         if (!this.rows.isEmpty()) {
             this.rows.get(0).row.requestFocus();
         }
+        updateLeftKey();
     }
 
     private LinearLayout card() {
@@ -90,6 +92,9 @@ public class ReminderSettingsActivity extends BaseActivity {
             @Override
             public void onFocusChange(View v, boolean has) {
                 r.row.setOpen(has, true);
+                if (has) {
+                    updateLeftKey();
+                }
             }
         });
         if (this.card.getChildCount() > 0) {
@@ -173,17 +178,7 @@ public class ReminderSettingsActivity extends BaseActivity {
     }
 
     private void onRowOk(Row r) {
-        if (!r.timed) {
-            flip(r);
-            return;
-        }
-        if (!isOn(r.kind)) {
-            setOn(r.kind, true);
-            refresh(r);
-            Reminders.scheduleAll(this);
-            return;
-        }
-        openPicker(r);
+        flip(r);
     }
 
     private void openPicker(final Row r) {
@@ -227,12 +222,49 @@ public class ReminderSettingsActivity extends BaseActivity {
                     } else {
                         prefs.levanaAfterMin(min);
                     }
+                    if (!isOn(r.kind)) {
+                        setOn(r.kind, true);
+                    }
                     refresh(r);
                     Reminders.scheduleAll(ReminderSettingsActivity.this);
                 }
             });
         }
         p.current(cur).show(cur);
+    }
+
+    @Override
+    protected void onMenuKey() {
+        if (this.popup != null && this.popup.isShowing()) {
+            return;
+        }
+        Row r = focusedRow();
+        if (r != null && r.timed) {
+            openPicker(r);
+        }
+    }
+
+    /** Show "Set time" only on a focused row that has an adjustable time. */
+    void updateLeftKey() {
+        if (this.popup != null && this.popup.isShowing()) {
+            claimLeftKey(null);
+            return;
+        }
+        Row r = focusedRow();
+        if (r == null && !this.rows.isEmpty()) {
+            r = this.rows.get(0);
+        }
+        claimLeftKey(r != null && r.timed ? Str.get(this.lang, "setTime") : null);
+    }
+
+    @Override
+    protected void onOverlayOpen() {
+        claimLeftKey(null);
+    }
+
+    @Override
+    protected void onOverlayClose() {
+        updateLeftKey();
     }
 
     private Row focusedRow() {

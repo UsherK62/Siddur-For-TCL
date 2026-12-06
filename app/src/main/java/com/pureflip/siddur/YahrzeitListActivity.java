@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class YahrzeitListActivity extends BaseActivity {
-    private LinearLayout card;
+    LinearLayout card;
     private final List<Yahrzeit> items = new ArrayList<>();
     private String focusedId;
 
@@ -63,6 +63,8 @@ public class YahrzeitListActivity extends BaseActivity {
         this.items.clear();
         this.items.addAll(Yahrzeit.load(this.prefs));
         if (this.items.isEmpty()) {
+            // On-screen Add is the empty-state action. Hide Menu so Add is not also in the popup.
+            setMenuVisible(false);
             addRow(null, Str.get(this.lang, "add"), "", new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -72,6 +74,7 @@ public class YahrzeitListActivity extends BaseActivity {
             this.card.getChildAt(0).requestFocus();
             return;
         }
+        setMenuVisible(true);
         SetRow keep = null;
         for (final Yahrzeit y : this.items) {
             String sub = dateLabel(y);
@@ -184,6 +187,10 @@ public class YahrzeitListActivity extends BaseActivity {
 
     @Override
     protected void onMenuKey() {
+        // While the list is empty the on-screen Add row is enough; do not also open a one-item Add menu.
+        if (this.items.isEmpty()) {
+            return;
+        }
         Popup p = newPopup(null);
         p.ui(Str.get(this.lang, "add"), new Runnable() {
             @Override
@@ -206,7 +213,18 @@ public class YahrzeitListActivity extends BaseActivity {
                 }
             });
         }
+        addHelpItem(p);
         p.show(0);
+    }
+
+    @Override
+    protected String helpScreenKey() {
+        return "yahrzeits";
+    }
+
+    @Override
+    protected boolean helpOffersFullPage() {
+        return true;
     }
 
     @Override

@@ -170,6 +170,7 @@ public class ListActivity extends BaseActivity {
                 List<Prefs.Bookmark> list = this.prefs.bookmarks();
                 setMenuVisible(!list.isEmpty());
                 if (list.isEmpty()) {
+                    enableHelpKey();
                     TextView empty = Ui.text(this, Str.get(this.lang, "noBookmarks"), 14.0f, this.pal.ink2, Ui.plexSemi);
                     empty.setGravity(Gravity.CENTER);
                     if (Str.rtl(this.lang)) {
@@ -197,6 +198,9 @@ public class ListActivity extends BaseActivity {
             }
         }
         this.body.addView(this.rl.view(), fill());
+        if (!"bookmarks".equals(this.kind)) {
+            enableHelpKey();
+        }
         final int f = keep >= 0 ? keep : focus;
         this.rl.scroll.post(new Runnable() {
             @Override
@@ -240,7 +244,25 @@ public class ListActivity extends BaseActivity {
     }
 
     @Override
+    protected String helpScreenKey() {
+        if (this.kind != null && this.kind.startsWith("tehillim")) {
+            return "tehillim";
+        }
+        if ("brachos".equals(this.kind)) {
+            return "brachos";
+        }
+        if ("bookmarks".equals(this.kind)) {
+            return "bookmarks";
+        }
+        return null;
+    }
+
+    @Override
     protected void onMenuKey() {
+        if (this.helpKeyEnabled()) {
+            showHelp();
+            return;
+        }
         if (!"bookmarks".equals(this.kind) || this.rl == null) {
             return;
         }
@@ -262,6 +284,7 @@ public class ListActivity extends BaseActivity {
             }
         });
         newPopup.ui(Str.get(this.lang, "cancel"), null);
+        addHelpItem(newPopup);
         newPopup.show(0);
     }
 

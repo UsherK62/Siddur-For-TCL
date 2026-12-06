@@ -49,6 +49,7 @@ final class ChoicePopup {
     private TextView pendingHead;
     private boolean okDown;
     private final int barPx;
+    final String title;
     private OnPick onPick;
     private Runnable onClose;
     private Runnable onBack;
@@ -69,6 +70,7 @@ final class ChoicePopup {
         this.p = p;
         this.lang = lang;
         this.barPx = barPx;
+        this.title = title;
         this.scrim = new FrameLayout(c);
         this.scrim.setBackgroundColor(p.scrim);
         this.scrim.setClickable(true);
@@ -96,6 +98,7 @@ final class ChoicePopup {
         }
         t.setPadding(Ui.dp(c, 7.0f), 0, Ui.dp(c, 7.0f), 0);
         this.card.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 22.0f)));
+        this.card.addView(Popup.titleRule(c, p, 7.0f));
         TextView qv = Ui.line(c, "", 13.0f, p.acc, Ui.face(lang, 600));
         if (Str.rtl(lang)) {
             Ui.hebrew(qv);
@@ -112,6 +115,7 @@ final class ChoicePopup {
         this.column.setClipChildren(false);
         this.column.setClipToPadding(false);
         this.scroll.addView(this.column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        this.scroll.edgeCue(p.pop, p.ink2);
         this.card.addView(this.scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         int m = Ui.dp(c, 14.0f);
@@ -124,6 +128,10 @@ final class ChoicePopup {
 
     boolean isShowing() {
         return this.showing;
+    }
+
+    SmoothScroll scroll() {
+        return this.scroll;
     }
 
     int checked() {
@@ -176,8 +184,24 @@ final class ChoicePopup {
 
     /** Adds an option; {@code dots} (theme colours) go on the far side, may be null. */
     ChoicePopup option(String text, int[] dots) {
+        return option(text, dots, false);
+    }
+
+    /** {@code submenu} draws a chevron: this option opens another list. */
+    ChoicePopup option(String text, int[] dots, boolean submenu) {
+        return option(text, dots, submenu, null);
+    }
+
+    /** {@code value} is a short trailing label (e.g. the chosen colour name). */
+    ChoicePopup option(String text, int[] dots, boolean submenu, String value) {
         final int index = this.rows.size();
         OptionRow row = new OptionRow(this.c, this.p, this.lang, text, dots);
+        if (submenu) {
+            row.setSubmenu(true);
+        }
+        if (value != null) {
+            row.setValue(value);
+        }
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this.c, ROW_DP));
         if (index > 0 && this.pendingHead == null) {
             lp.topMargin = Ui.dp(this.c, GAP_DP);
@@ -290,16 +314,8 @@ final class ChoicePopup {
         int top = at == 0 ? Ui.dp(this.c, 4.0f) : head != null ? head.getTop() : row.getTop();
         int bottom = row.getTop() + row.getHeight();
         int m = Ui.dp(this.c, 4.0f);
-        int cur = this.scroll.endScrollY();
-        int to = cur;
-        if (top - m < cur) {
-            to = top - m;
-        } else if (bottom + m > cur + h) {
-            to = bottom + m - h;
-        }
-        int max = Math.max(0, this.column.getHeight() - h);
-        to = Math.max(0, Math.min(max, to));
-        if (to != cur) {
+        int to = this.scroll.revealY(top, bottom, m);
+        if (to != this.scroll.endScrollY()) {
             this.scroll.scrollToY(to, animate);
         }
     }

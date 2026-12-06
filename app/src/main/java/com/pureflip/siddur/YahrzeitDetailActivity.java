@@ -188,7 +188,18 @@ public class YahrzeitDetailActivity extends BaseActivity {
                 confirmDelete();
             }
         });
+        addHelpItem(p);
         p.show(0);
+    }
+
+    @Override
+    protected String helpScreenKey() {
+        return "yahrzeit";
+    }
+
+    @Override
+    protected boolean helpOffersFullPage() {
+        return true;
     }
 
     @Override

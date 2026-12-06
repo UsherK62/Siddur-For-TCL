@@ -4,7 +4,7 @@ A siddur for keypad flip phones, made for the TCL Flip 2 running PureFlip. It wo
 
 There are no ads, and the app does not use the internet. Coarse location is optional, only if you ask the app to snap to the nearest city; zmanim stay offline once a city is chosen.
 
-This is version 0.2.4 (package `com.pureflip.siddur`). It runs on Android 5.0 and up, and it targets Android 11.
+This is version 0.2.5 (package `com.pureflip.siddur`). It runs on Android 5.0 and up, and it targets Android 11.
 
 ## Features
 

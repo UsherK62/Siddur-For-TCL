@@ -22,6 +22,9 @@ final class SmoothScroll extends ScrollView {
     static final long DURATION = 180L;
     private ValueAnimator anim;
     private int target = -1;
+    private final ScrollCue cue = new ScrollCue();
+    private int cueBg;
+    private int cueArrow;
 
     SmoothScroll(Context context) {
         super(context);
@@ -55,6 +58,32 @@ final class SmoothScroll extends ScrollView {
         if (child != null) {
             child.setTranslationY(-y);
         }
+        invalidate();
+    }
+
+    /** Draw a reserved cue band and a small arrow at an edge that still has more to scroll to. 0 disables it. */
+    void edgeCue(int background, int arrow) {
+        this.cueBg = background;
+        this.cueArrow = arrow;
+        invalidate();
+    }
+
+    /** Reserved cue-band height when cues are on, otherwise 0. */
+    int cueReserve() {
+        return this.cueBg != 0 ? Ui.cueBand(getContext()) : 0;
+    }
+
+    boolean moreAbove() {
+        return endScrollY() > 1;
+    }
+
+    boolean moreBelow() {
+        View child = getChildAt(0);
+        if (child == null) {
+            return false;
+        }
+        int vis = Math.max(0, getHeight() - getPaddingTop() - getPaddingBottom());
+        return endScrollY() + vis < child.getHeight() - 1;
     }
 
     void scrollToY(int y, boolean animate) {
@@ -124,20 +153,24 @@ final class SmoothScroll extends ScrollView {
      * translationY. The rect is in content coordinates (offset by scroll)
      * so a scrolled list is not clipped away (the original blank-box bug).
      *
-     * The list fills down to the bar. A row that peeks by at least
-     * {@link Ui#minPeek} may be sliced by the bar edge. A smaller sliver
-     * (just a rounded cap / card padding) is hidden, and a section header
-     * with only such a cap under it is hidden too, so elevation cannot
-     * paint a lone cap. Cards at or below the clip have their elevation
-     * cleared for the duration of the draw.
+     * The list fills down to the bar, or to the reserved cue band when there
+     * is more below. A row that peeks by at least {@link Ui#minPeek} may be
+     * sliced by that edge. A smaller sliver (just a rounded cap / card
+     * padding) is hidden, and a section header with only such a cap under it
+     * is hidden too, so elevation cannot paint a lone cap. Cards at or below
+     * the clip have their elevation cleared for the duration of the draw.
+     * When a cue is showing, the content clip is inset by {@link Ui#cueBand}
+     * so the arrow sits on a solid band, never on text. {@link Ui#minPeek}
+     * is measured against this inset viewport.
      */
     Rect contentClipRect() {
         int scrollX = getScrollX();
         int scrollY = getScrollY();
         int left = getPaddingLeft();
-        int top = getPaddingTop();
+        int band = cueReserve();
+        int top = getPaddingTop() + (band > 0 && moreAbove() ? band : 0);
         int right = getWidth() - getPaddingRight();
-        int listBottom = getHeight() - getPaddingBottom();
+        int listBottom = getHeight() - getPaddingBottom() - (band > 0 && moreBelow() ? band : 0);
         int bottom = listBottom;
         View child = getChildAt(0);
         if (child instanceof ViewGroup) {
@@ -332,6 +365,77 @@ final class SmoothScroll extends ScrollView {
         return false;
     }
 
+    /**
+     * Scroll position that keeps {@code [top, bottom]} in the content viewport
+     * (outside reserved cue bands), with {@code slack} extra padding. Returns
+     * the current position when the range is already fully visible.
+     */
+    int revealY(int top, int bottom, int slack) {
+        int h = getHeight();
+        int cur = endScrollY();
+        if (h <= 0) {
+            return cur;
+        }
+        View child = getChildAt(0);
+        int childH = 0;
+        if (child != null) {
+            childH = Math.max(child.getHeight(), child.getMeasuredHeight());
+        }
+        int max = Math.max(0, childH - h);
+        int t = top - slack;
+        int b = bottom + slack;
+        if (inContentWindow(t, b, cur, h, childH)) {
+            return cur;
+        }
+        int to = yForTop(t, h);
+        if (b > windowBottom(to, h, childH)
+                && (b - t) <= windowBottom(to, h, childH) - windowTop(to, h)) {
+            to = yForBottom(b, h, childH);
+            if (t < windowTop(to, h)) {
+                to = yForTop(t, h);
+            }
+        }
+        return Math.max(0, Math.min(max, to));
+    }
+
+    private boolean inContentWindow(int t, int b, int y, int h, int childH) {
+        return t >= windowTop(y, h) && b <= windowBottom(y, h, childH);
+    }
+
+    private int windowTop(int y, int h) {
+        int band = cueReserve();
+        return y + getPaddingTop() + (band > 0 && y > 1 ? band : 0);
+    }
+
+    private int windowBottom(int y, int h, int childH) {
+        int vis = h - getPaddingTop() - getPaddingBottom();
+        boolean below = childH > 0 && y + vis < childH - 1;
+        int band = cueReserve();
+        return y + h - getPaddingBottom() - (band > 0 && below ? band : 0);
+    }
+
+    private int yForTop(int t, int h) {
+        int band = cueReserve();
+        int pad = getPaddingTop();
+        if (t <= pad) {
+            return 0;
+        }
+        // Scrolling past 0 shows the top cue, so sit the content below that band.
+        return Math.max(0, t - pad - band);
+    }
+
+    private int yForBottom(int b, int h, int childH) {
+        int vis = h - getPaddingTop() - getPaddingBottom();
+        int band = cueReserve();
+        int raw = b - (h - getPaddingBottom());
+        raw = Math.max(0, raw);
+        boolean below = childH > 0 && raw + vis < childH - 1;
+        if (band > 0 && below) {
+            raw = b - (h - getPaddingBottom() - band);
+        }
+        return Math.max(0, raw);
+    }
+
     @Override
     protected void dispatchDraw(Canvas canvas) {
         Rect clip = contentClipRect();
@@ -378,6 +482,17 @@ final class SmoothScroll extends ScrollView {
                     hidden.get(i).setAlpha(alpha.get(i));
                 }
             }
+        }
+        if (this.cueBg != 0 && (moreAbove() || moreBelow())) {
+            int sx = getScrollX();
+            int sy = getScrollY();
+            int left = getPaddingLeft() + sx;
+            int right = getWidth() - getPaddingRight() + sx;
+            int viewTop = getPaddingTop() + sy;
+            int viewBottom = getHeight() - getPaddingBottom() + sy;
+            this.cue.drawBands(canvas, left, right, viewTop, clip.top, clip.bottom, viewBottom,
+                    moreAbove(), moreBelow(), this.cueBg, this.cueArrow,
+                    Ui.dp(getContext(), 4.0f), Ui.dp(getContext(), 1.4f));
         }
     }
 

@@ -1,10 +1,12 @@
 package com.pureflip.siddur;
 
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -15,10 +17,10 @@ import java.util.List;
 /** Add or edit one yahrzeit. Name and date are required. Text fields are normal EditTexts for T9. */
 public class YahrzeitEditActivity extends BaseActivity {
     private Yahrzeit existing;
-    private EditText name;
-    private EditText father;
-    private EditText place;
-    private EditText notes;
+    EditText name;
+    EditText father;
+    EditText place;
+    EditText notes;
     private TextView benVal;
     private TextView relVal;
     private TextView monthVal;
@@ -35,8 +37,12 @@ public class YahrzeitEditActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        // The TCL keypad IME shows a thin mode strip ([English] / [--]) at the bottom.
+        // adjustResize shrinks the window and lifts our soft-key bar above that strip.
+        // adjustPan keeps the bar at the bottom of the window and pans so the field stays in view.
+        getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN);
         setHeaderUi("yahrzeit");
-        setMenuVisible(false);
+        enableHelpKey();
         String id = getIntent().getStringExtra("id");
         if (id != null) {
             this.existing = Yahrzeit.find(Yahrzeit.load(this.prefs), id);
@@ -56,7 +62,7 @@ public class YahrzeitEditActivity extends BaseActivity {
         FrameLayout frame = new FrameLayout(this);
         LinearLayout card = card();
 
-        this.name = edit(true, false);
+        this.name = edit(false);
         if (this.existing != null) {
             this.name.setText(this.existing.name);
         }
@@ -70,7 +76,7 @@ public class YahrzeitEditActivity extends BaseActivity {
             }
         });
 
-        this.father = edit(true, false);
+        this.father = edit(false);
         if (this.existing != null) {
             this.father.setText(this.existing.father);
         }
@@ -108,13 +114,13 @@ public class YahrzeitEditActivity extends BaseActivity {
             }
         });
 
-        this.place = edit(true, false);
+        this.place = edit(false);
         if (this.existing != null) {
             this.place.setText(this.existing.place);
         }
         addField(card, Str.get(this.lang, "burialPlace"), this.place);
 
-        this.notes = edit(true, true);
+        this.notes = edit(true);
         if (this.existing != null) {
             this.notes.setText(this.existing.notes);
         }
@@ -134,6 +140,11 @@ public class YahrzeitEditActivity extends BaseActivity {
         this.name.requestFocus();
     }
 
+    @Override
+    protected String helpScreenKey() {
+        return "yahrzeitEdit";
+    }
+
     private LinearLayout card() {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
@@ -147,7 +158,7 @@ public class YahrzeitEditActivity extends BaseActivity {
         return c;
     }
 
-    private EditText edit(boolean hebrew, boolean multi) {
+    private EditText edit(boolean multi) {
         EditText e = new EditText(this);
         e.setBackground(null);
         e.setPadding(0, 0, 0, 0);
@@ -159,19 +170,47 @@ public class YahrzeitEditActivity extends BaseActivity {
             e.setMinLines(2);
             e.setMaxLines(4);
             e.setImeOptions(EditorInfo.IME_FLAG_NO_ENTER_ACTION);
+            e.setGravity(Gravity.TOP);
         } else {
             e.setSingleLine(true);
             e.setImeOptions(EditorInfo.IME_ACTION_NEXT);
+            e.setGravity(Gravity.CENTER_VERTICAL);
         }
-        if (hebrew) {
-            e.setTextDirection(View.TEXT_DIRECTION_RTL);
-            e.setGravity(Gravity.TOP | Gravity.RIGHT);
-            e.setTypeface(Ui.face("he", 600));
-        } else {
-            e.setGravity(Gravity.CENTER_VERTICAL | Gravity.RIGHT);
-            e.setTypeface(Ui.plex);
-        }
+        applyTypingDirection(e);
+        e.setTypeface(Ui.face("he", 600));
+        e.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean has) {
+                if (has) {
+                    keepFieldVisible(v);
+                }
+            }
+        });
         return e;
+    }
+
+
+    /** First strong character wins; an empty field follows the app language. */
+    void applyTypingDirection(EditText e) {
+        e.setTextDirection(Str.rtl(this.lang)
+                ? View.TEXT_DIRECTION_FIRST_STRONG_RTL
+                : View.TEXT_DIRECTION_FIRST_STRONG_LTR);
+        e.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
+    }
+
+    /** Scroll the field (and its label) into the list viewport so adjustPan is not fighting a clipped row. */
+    void keepFieldVisible(View field) {
+        if (this.sv == null || field == null) {
+            return;
+        }
+        final View target = field.getParent() instanceof View ? (View) field.getParent() : field;
+        this.sv.post(new Runnable() {
+            @Override
+            public void run() {
+                Rect r = new Rect(0, 0, target.getWidth(), target.getHeight());
+                sv.requestChildRectangleOnScreen(target, r, true);
+            }
+        });
     }
 
     private TextView valueLabel(String s) {
@@ -194,6 +233,9 @@ public class YahrzeitEditActivity extends BaseActivity {
         }
         row.addView(lab, new LinearLayout.LayoutParams(-1, -2));
         row.addView(field, new LinearLayout.LayoutParams(-1, -2));
+        if (field instanceof EditText) {
+            applyTypingDirection((EditText) field);
+        }
         card.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -398,6 +440,10 @@ public class YahrzeitEditActivity extends BaseActivity {
         Yahrzeit.save(this.prefs, list);
         Reminders.scheduleAll(this);
         finish();
+    }
+
+    EditText[] typingFields() {
+        return new EditText[] { this.name, this.father, this.place, this.notes };
     }
 
     void scrollBottomForTest() {

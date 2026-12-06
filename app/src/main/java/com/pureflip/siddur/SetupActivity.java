@@ -22,6 +22,11 @@ public class SetupActivity extends BaseActivity {
     }
 
     @Override
+    protected String helpScreenKey() {
+        return this.step == 0 ? "language" : "nusach";
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle bundle) {
         super.onSaveInstanceState(bundle);
         bundle.putInt("step", this.step);
@@ -31,7 +36,7 @@ public class SetupActivity extends BaseActivity {
         this.body.removeAllViews();
         this.lang = this.prefs.lang();
         this.barRight.setText(Str.get(this.lang, "back"));
-        this.barLeft.setText(Str.get(this.lang, "menu"));
+        enableHelpKey();
         LinearLayout linearLayout = new LinearLayout(this);
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         if (this.step == 0) {

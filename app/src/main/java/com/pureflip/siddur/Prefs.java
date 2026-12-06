@@ -134,8 +134,31 @@ final class Prefs {
     }
 
     void theme(String str) {
-        this.sp.edit().putString("theme", str).apply();
+        String id = migrateTheme(str);
+        this.sp.edit()
+                .putString("theme", id)
+                .putString(Pal.of(id).dark ? "themeDark" : "themeLight", id)
+                .apply();
         bump();
+    }
+
+    /**
+     * The theme last used in the light or dark group. If the current theme is in
+     * that group, that is the one; otherwise a remembered id, or the group's first theme.
+     */
+    String lastTheme(boolean dark) {
+        String cur = theme();
+        if (Pal.of(cur).dark == dark) {
+            return cur;
+        }
+        String saved = str(dark ? "themeDark" : "themeLight", "");
+        if (saved != null && !saved.isEmpty()) {
+            String id = migrateTheme(saved);
+            if (Pal.of(id).dark == dark) {
+                return id;
+            }
+        }
+        return dark ? Pal.DARK[0] : Pal.LIGHT[0];
     }
 
     String size() {

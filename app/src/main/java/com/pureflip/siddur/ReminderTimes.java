@@ -132,16 +132,16 @@ final class ReminderTimes {
         return bestTz == null ? null : bestTz.plusSeconds(afterMin * 60L);
     }
 
-    /** Picker heading: names the zman. Long titles scroll (Line.always()); they do not clip. */
+    /** Picker heading: names the zman. Long titles wrap to two lines on the popup. */
     static String pickerHeading(String lang, String kind) {
         boolean he = Str.rtl(lang);
         if ("shema".equals(kind)) {
-            return he ? "לפני סוף זמן קריאת שמע" : "before sof zman krias Shema";
+            return he ? "לפני סוף זמן קריאת שמע" : "Before sof zman Krias Shema";
         }
         if ("mincha".equals(kind)) {
-            return he ? "לפני השקיעה" : "before shkiah";
+            return he ? "לפני השקיעה" : "Before shkiah";
         }
-        return he ? "אחר צאת הכוכבים" : "after tzeis";
+        return he ? "אחר צאת הכוכבים" : "After tzeis";
     }
 
     /** Picker option: just the amount, or at-tzeis for a zero delay. */

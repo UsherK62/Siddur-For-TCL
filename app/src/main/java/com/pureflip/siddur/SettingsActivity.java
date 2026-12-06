@@ -46,10 +46,15 @@ public class SettingsActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle bundle) {
         super.onCreate(bundle);
-        setMenuVisible(false);
+        enableHelpKey();
         if (bundle != null) {
             this.keep = bundle.getInt("focus", 0);
         }
+    }
+
+    @Override
+    protected String helpScreenKey() {
+        return "settings";
     }
 
     @Override
@@ -85,6 +90,7 @@ public class SettingsActivity extends BaseActivity {
         this.firstInCard.clear();
         this.lastOpen = null;
         this.scroll = new SmoothScroll(this);
+        this.scroll.edgeCue(this.pal.bg, this.pal.ink2);
         this.content = new LinearLayout(this);
         this.content.setOrientation(LinearLayout.VERTICAL);
         // 7 dp side margins (card shadow room), 6 dp above the first header, 7 dp below the last card.
@@ -260,9 +266,20 @@ public class SettingsActivity extends BaseActivity {
         Marks.Swatches sw = new Marks.Swatches(this, this.pal.swatches, swatchEdge(), 8.0f);
         LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         gap.leftMargin = Ui.dp(this, 4.0f);
-        // Swatches sit on the outer side, name next to the label.
-        box.addView(sw);
-        box.addView(name, gap);
+        // Swatches sit on the outer side, name next to the label; chevron is outermost (opens a picker).
+        Marks.Chevron ch = new Marks.Chevron(this, this.pal.ink2, Str.rtl(this.lang));
+        LinearLayout.LayoutParams chLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (Str.rtl(this.lang)) {
+            chLp.rightMargin = Ui.dp(this, 4.0f);
+            box.addView(ch, chLp);
+            box.addView(sw);
+            box.addView(name, gap);
+        } else {
+            box.addView(sw);
+            box.addView(name, gap);
+            chLp.leftMargin = Ui.dp(this, 4.0f);
+            box.addView(ch, chLp);
+        }
         row.setValue(box, name);
     }
 
@@ -273,7 +290,11 @@ public class SettingsActivity extends BaseActivity {
     private void add(LinearLayout card, String key, View value, View.OnClickListener click) {
         final SetRow row = new SetRow(this, this.pal, this.lang, key, Str.get(this.lang, key), ROW_DP, OPEN_DP, 13.5f);
         if (value != null) {
-            row.setValue(value);
+            if (opensMenu(key) && !(value instanceof Marks.Toggle) && !(value instanceof Marks.Chevron)) {
+                row.setValue(withChevron(value), value instanceof TextView ? (TextView) value : null);
+            } else {
+                row.setValue(value);
+            }
         }
         row.setOnClickListener(click);
         boolean first = card.getChildCount() == 0;
@@ -424,18 +445,28 @@ public class SettingsActivity extends BaseActivity {
             topRoom = Ui.dp(this, HEAD_DP + CARD_PAD_DP) + m;
         }
         int bottomRoom = m;
+        int band = this.scroll.cueReserve();
         int cur = this.scroll.endScrollY();
         int to = cur;
+        int max = Math.max(0, contentEnd - vh);
         if (index == 0) {
             to = 0;
         } else if (index == this.rows.size() - 1) {
-            to = contentEnd - vh;
-        } else if (top - topRoom < cur) {
-            to = top - topRoom;
-        } else if (bottom + bottomRoom > cur + vh) {
-            to = bottom + bottomRoom - vh;
+            to = max;
+        } else if (top - topRoom < cur + (cur > 1 ? band : 0)) {
+            to = top - topRoom - band;
+            if (to <= 1) {
+                to = Math.max(0, top - topRoom);
+            }
+        } else if (bottom + bottomRoom > cur + vh - band) {
+            int atEnd = bottom + bottomRoom - vh;
+            if (atEnd >= max - 1) {
+                to = max;
+            } else {
+                to = bottom + bottomRoom - (vh - band);
+            }
         }
-        to = Math.max(0, Math.min(Math.max(0, contentEnd - vh), to));
+        to = Math.max(0, Math.min(max, to));
         if (to != cur) {
             this.scroll.scrollToY(to, animate);
         }
@@ -455,8 +486,8 @@ public class SettingsActivity extends BaseActivity {
         this.israelToggle.setOn(on, true);
         // City value may have changed with it.
         SetRow city = row("city");
-        if (city != null && city.value() instanceof TextView) {
-            ((TextView) city.value()).setText(Cities.of(this.prefs.city()).name(this.lang));
+        if (city != null) {
+            setRowText(city, Cities.of(this.prefs.city()).name(this.lang));
         }
     }
 
@@ -482,6 +513,7 @@ public class SettingsActivity extends BaseActivity {
         final ChoicePopup made = new ChoicePopup(this, this.top, this.pal, this.lang, Str.get(this.lang, titleKey), barPx);
         this.choice = made;
         this.barRight.setText(Str.get(this.lang, "cancel"));
+        onOverlayOpen();
         final int back = this.keep;
         made.onClose(new Runnable() {
             @Override
@@ -491,6 +523,7 @@ public class SettingsActivity extends BaseActivity {
                     return;
                 }
                 barRight.setText(Str.get(lang, "back"));
+                onOverlayClose();
                 focusRow(back);
             }
         });
@@ -530,8 +563,12 @@ public class SettingsActivity extends BaseActivity {
     /** Step 1: only Light and Dark. The Settings row still shows the current theme's plain name. */
     private void showThemeGroups() {
         final ChoicePopup p = newChoice("theme");
-        p.option(Str.get(this.lang, "themesLight"), null);
-        p.option(Str.get(this.lang, "themesDark"), null);
+        Pal lightPick = Pal.of(this.prefs.lastTheme(false));
+        Pal darkPick = Pal.of(this.prefs.lastTheme(true));
+        p.option(Str.get(this.lang, "themesLight"), lightPick.swatches, true,
+                Str.get(this.lang, "t_" + lightPick.id));
+        p.option(Str.get(this.lang, "themesDark"), darkPick.swatches, true,
+                Str.get(this.lang, "t_" + darkPick.id));
         int sel = Pal.of(this.prefs.theme()).dark ? 1 : 0;
         p.pickChecked();
         p.onPick(new ChoicePopup.OnPick() {
@@ -553,7 +590,7 @@ public class SettingsActivity extends BaseActivity {
     /** Step 2: only that group's themes, no group header. Back returns to Light / Dark. */
     private void showThemeGroup(final String[] ids) {
         boolean dark = Pal.of(ids[0]).dark;
-        final ChoicePopup p = newChoice(dark ? "themesDark" : "themesLight");
+        final ChoicePopup p = newChoice(dark ? "themesDarkColors" : "themesLightColors");
         int sel = 0;
         boolean inGroup = false;
         for (int i = 0; i < ids.length; i++) {
@@ -636,13 +673,14 @@ public class SettingsActivity extends BaseActivity {
         final HomeCardsPopup made = new HomeCardsPopup(this, this.top, this.pal, this.lang, this.prefs, barPx);
         this.cardsPopup = made;
         this.barRight.setText(Str.get(this.lang, "cancel"));
+        onOverlayOpen();
         final int back = this.keep;
         made.onChange(new HomeCardsPopup.Listener() {
             @Override
             public void changed() {
                 SetRow row = row("homeCards");
-                if (row != null && row.value() instanceof TextView) {
-                    ((TextView) row.value()).setText(homeCardsSummary());
+                if (row != null) {
+                    setRowText(row, homeCardsSummary());
                 }
             }
         });
@@ -653,6 +691,7 @@ public class SettingsActivity extends BaseActivity {
                     return;
                 }
                 barRight.setText(Str.get(lang, "back"));
+                onOverlayClose();
                 focusRow(back);
             }
         });
@@ -800,6 +839,65 @@ public class SettingsActivity extends BaseActivity {
     }
 
     // ------------------------------------------------------------------ labels
+
+    static boolean opensMenu(String key) {
+        return "layout".equals(key) || "theme".equals(key) || "fontSize".equals(key)
+                || "tefillahFont".equals(key) || "homeCards".equals(key) || "nusach".equals(key)
+                || "city".equals(key) || "language".equals(key);
+    }
+
+    private View withChevron(View value) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        Marks.Chevron ch = new Marks.Chevron(this, this.pal.ink2, Str.rtl(this.lang));
+        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        if (Str.rtl(this.lang)) {
+            gap.rightMargin = Ui.dp(this, 4.0f);
+            box.addView(ch);
+            box.addView(value, gap);
+        } else {
+            gap.leftMargin = Ui.dp(this, 4.0f);
+            box.addView(value);
+            box.addView(ch, gap);
+        }
+        return box;
+    }
+
+    static boolean hasChevron(SetRow row) {
+        if (row == null) {
+            return false;
+        }
+        View v = row.value();
+        return containsChevron(v);
+    }
+
+    private static boolean containsChevron(View v) {
+        if (v instanceof Marks.Chevron) {
+            return true;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (containsChevron(g.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void setRowText(SetRow row, String s) {
+        if (row == null) {
+            return;
+        }
+        if (row.valueText() != null) {
+            row.valueText().setText(s);
+        } else if (row.value() instanceof TextView) {
+            ((TextView) row.value()).setText(s);
+        }
+    }
 
     private String nusachName(String id) {
         int i = Names.nusachIndex(id);

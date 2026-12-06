@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.5
+
+What's new:
+- Help on the left soft key where that key is free, or as a Menu item when Menu is already in use. Home Menu > Help opens a full Help page. Short notes stay in English in the English UI, and heimish in the Hebrew UI.
+- Settings: chevrons on rows that open a submenu, Light/Dark color swatches, and titled color lists. A thin line sits under titled pop-up headings.
+- Scroll cues on long lists sit on a reserved band, so the arrow is never on top of the text.
+- The resume pop-up is now titled "Continue?" / "להמשיך?", shows the section you stopped in, and puts Help on the left soft key.
+- Reminder time-picker headings use regular English casing (for example "Before sof zman Krias Shema").
+
 ## 0.2.4
 
 What's new:

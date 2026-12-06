@@ -785,8 +785,26 @@ public class HomeActivity extends BaseActivity {
     }
 
     @Override
+    protected String helpScreenKey() {
+        return "home";
+    }
+
+    @Override
     protected void onMenuKey() {
-        go(SettingsActivity.class);
+        Popup p = newPopup(null);
+        p.ui(Str.get(this.lang, "settings"), new Runnable() {
+            @Override
+            public void run() {
+                go(SettingsActivity.class);
+            }
+        });
+        p.ui(Help.label(this.lang), new Runnable() {
+            @Override
+            public void run() {
+                go(HelpActivity.class);
+            }
+        });
+        p.show(0);
     }
 
     @Override

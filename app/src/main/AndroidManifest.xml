@@ -48,6 +48,10 @@
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait" />
         <activity
+            android:name=".HelpActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".PickerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait" />
@@ -66,7 +70,8 @@
         <activity
             android:name=".YahrzeitEditActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustPan" />
         <activity
             android:name=".YahrzeitDetailActivity"
             android:configChanges="keyboard|keyboardHidden|navigation"

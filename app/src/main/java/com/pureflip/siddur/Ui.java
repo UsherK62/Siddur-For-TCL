@@ -178,6 +178,15 @@ final class Ui {
         return dp(context, 12.0f);
     }
 
+    /**
+     * Height of the reserved scroll-cue band. Content is clipped out of this
+     * strip so the arrow never sits on text. 14 dp leaves a little room around
+     * the arrow, a bit over {@link #minPeek}.
+     */
+    static int cueBand(Context context) {
+        return dp(context, 14.0f);
+    }
+
     static TextView text(Context context, CharSequence charSequence, float f, int i, Typeface typeface) {
         return style(new TextView(context), charSequence, f, i, typeface);
     }

@@ -120,6 +120,10 @@ final class SetRow extends LinearLayout {
         return this.value;
     }
 
+    TextView valueText() {
+        return this.tint;
+    }
+
     void setSub(String text) {
         if (text == null || text.length() == 0) {
             this.sub.setText("");

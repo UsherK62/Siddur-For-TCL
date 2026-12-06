@@ -1,6 +1,7 @@
 package com.pureflip.siddur;
 
 import android.content.Context;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -23,6 +24,9 @@ final class Popup {
     /** Row that is already in effect (e.g. today's text size): OK on it just closes. -1 if none. */
     private int current = -1;
     private boolean okDown;
+    private TextView message;
+    private TextView place;
+    private final String title;
 
     interface OnPick {
         void pick(int index);
@@ -37,6 +41,7 @@ final class Popup {
         this.host = frameLayout;
         this.p = pal;
         this.lang = str;
+        this.title = str2;
         FrameLayout frameLayout2 = new FrameLayout(context);
         this.dim = frameLayout2;
         frameLayout2.setBackgroundColor(pal.scrim);
@@ -56,7 +61,11 @@ final class Popup {
         linearLayout.setClickable(true);
         linearLayout.setPadding(0, Ui.dp(context, 8.0f), 0, Ui.dp(context, 8.0f));
         if (str2 != null) {
-            TextView line = Ui.line(context, str2, 14.0f, pal.ink, Ui.face(str, 700)).always();
+            // Wrap long headings (e.g. "Before sof zman Krias Shema") instead of a
+            // single-line always() marquee, which was clipping at the card edge.
+            TextView line = Ui.text(context, str2, 14.0f, pal.ink, Ui.face(str, 700));
+            line.setSingleLine(false);
+            line.setMaxLines(2);
             if (Str.rtl(str)) {
                 Ui.hebrew(line);
             } else {
@@ -64,6 +73,7 @@ final class Popup {
             }
             line.setPadding(Ui.dp(context, 12.0f), Ui.dp(context, 2.0f), Ui.dp(context, 12.0f), Ui.dp(context, 4.0f));
             linearLayout.addView(line, new LinearLayout.LayoutParams(-1, -2));
+            linearLayout.addView(titleRule(context, pal, 12.0f));
         }
         RowList rowList = new RowList(context, pal, false, 6, 2, 3);
         rowList.ring.setStroke(1.5f);
@@ -77,6 +87,106 @@ final class Popup {
         layoutParams.topMargin = Ui.dp(context, 10.0f);
         layoutParams.bottomMargin = Ui.dp(context, 10.0f);
         frameLayout2.addView(linearLayout, layoutParams);
+    }
+
+    /**
+     * Thin theme-line hairline under a popup title, inset to match the title padding
+     * so it does not run into the rounded corners.
+     */
+    static View titleRule(Context c, Pal pal, float insetDp) {
+        View div = new View(c);
+        div.setBackgroundColor(pal.line);
+        div.setTag("titleRule");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, Ui.dp(c, 1.0f)));
+        int inset = Ui.dp(c, insetDp);
+        lp.leftMargin = inset;
+        lp.rightMargin = inset;
+        lp.topMargin = Ui.dp(c, 2.0f);
+        lp.bottomMargin = Ui.dp(c, 4.0f);
+        div.setLayoutParams(lp);
+        return div;
+    }
+
+    /** Wrapped explanation under the title. Hides the empty row list when shown with no items. */
+    Popup message(String text) {
+        if (text == null || text.length() == 0) {
+            return this;
+        }
+        TextView t = Ui.text(this.c, text, 13.0f, this.p.ink, Ui.face(this.lang, 500));
+        t.setLineSpacing(0.0f, 1.15f);
+        if (Str.rtl(this.lang)) {
+            Ui.hebrew(t);
+            t.setTextDirection(View.TEXT_DIRECTION_RTL);
+            t.setGravity(Gravity.RIGHT);
+        } else {
+            Ui.latin(t);
+            t.setGravity(Gravity.LEFT);
+        }
+        t.setPadding(Ui.dp(this.c, 12.0f), Ui.dp(this.c, 2.0f), Ui.dp(this.c, 12.0f), Ui.dp(this.c, 8.0f));
+        int at = this.card.indexOfChild(this.list.view());
+        this.card.addView(t, at >= 0 ? at : this.card.getChildCount(),
+                new LinearLayout.LayoutParams(-1, -2));
+        this.message = t;
+        return this;
+    }
+
+    /**
+     * One line under the title rule: where the user stopped (section or
+     * tefillah name, in the text's own language). No invented wording.
+     */
+    Popup place(String text) {
+        if (text == null || text.length() == 0) {
+            return this;
+        }
+        boolean he = hasHebrew(text);
+        TextView t = Ui.text(this.c, text, 13.0f, this.p.ink2, Ui.face(he ? "he" : this.lang, 500));
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        if (he || Str.rtl(this.lang)) {
+            Ui.hebrew(t);
+            t.setTextDirection(View.TEXT_DIRECTION_RTL);
+            t.setGravity(Gravity.RIGHT);
+        } else {
+            Ui.latin(t);
+            t.setGravity(Gravity.LEFT);
+        }
+        t.setPadding(Ui.dp(this.c, 12.0f), Ui.dp(this.c, 2.0f), Ui.dp(this.c, 12.0f), Ui.dp(this.c, 8.0f));
+        t.setTag("placeLine");
+        int at = this.card.indexOfChild(this.list.view());
+        this.card.addView(t, at >= 0 ? at : this.card.getChildCount(),
+                new LinearLayout.LayoutParams(-1, -2));
+        this.place = t;
+        return this;
+    }
+
+    boolean hasMessage() {
+        return this.message != null;
+    }
+
+    CharSequence placeText() {
+        return this.place == null ? "" : this.place.getText();
+    }
+
+    int rowCount() {
+        return this.list.rows.size();
+    }
+
+    String titleForTest() {
+        return this.title;
+    }
+
+    CharSequence messageText() {
+        return this.message == null ? "" : this.message.getText();
+    }
+
+    private static boolean hasHebrew(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c >= 0x0590 && c <= 0x05FF) {
+                return true;
+            }
+        }
+        return false;
     }
 
     Popup item(String en, String he, Runnable r) {
@@ -153,10 +263,13 @@ final class Popup {
         this.card.setScaleX(0.94f);
         this.card.setScaleY(0.94f);
         this.card.animate().scaleX(1.0f).scaleY(1.0f).setDuration(ChoicePopup.IN_MS).start();
+        if (this.list.rows.isEmpty()) {
+            this.list.view().setVisibility(View.GONE);
+        }
         this.dim.post(new Runnable() {
             @Override
             public void run() {
-                if (showing) {
+                if (showing && !list.rows.isEmpty()) {
                     list.focus(Math.max(0, Math.min(fi, list.rows.size() - 1)));
                 }
             }

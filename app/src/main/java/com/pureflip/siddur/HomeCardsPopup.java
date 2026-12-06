@@ -75,12 +75,14 @@ final class HomeCardsPopup {
         }
         t.setPadding(Ui.dp(c, 7.0f), 0, Ui.dp(c, 7.0f), 0);
         this.card.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(c, 22.0f)));
+        this.card.addView(Popup.titleRule(c, p, 7.0f));
         this.scroll = new SmoothScroll(c);
         this.column = new LinearLayout(c);
         this.column.setOrientation(LinearLayout.VERTICAL);
         this.column.setClipChildren(false);
         this.column.setClipToPadding(false);
         this.scroll.addView(this.column, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        this.scroll.edgeCue(p.pop, p.ink2);
         this.card.addView(this.scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         int m = Ui.dp(c, 14.0f);
@@ -104,6 +106,10 @@ final class HomeCardsPopup {
 
     boolean isShowing() {
         return this.showing;
+    }
+
+    SmoothScroll scroll() {
+        return this.scroll;
     }
 
     private String[] order() {
@@ -264,16 +270,8 @@ final class HomeCardsPopup {
         int top = row.getTop();
         int bottom = top + row.getHeight();
         int m = Ui.dp(this.c, 4.0f);
-        int cur = this.scroll.endScrollY();
-        int dest = cur;
-        if (top - m < cur) {
-            dest = top - m;
-        } else if (bottom + m > cur + h) {
-            dest = bottom + m - h;
-        }
-        int max = Math.max(0, this.column.getHeight() - h);
-        dest = Math.max(0, Math.min(max, dest));
-        if (dest != cur) {
+        int dest = this.scroll.revealY(top, bottom, m);
+        if (dest != this.scroll.endScrollY()) {
             this.scroll.scrollToY(dest, true);
         }
     }

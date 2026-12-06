@@ -36,6 +36,8 @@ abstract class BaseActivity extends Activity {
     protected Prefs prefs;
     protected LinearLayout root;
     protected FrameLayout top;
+    /** Left soft key shows Help and opens {@link #showHelp()} (only when the left key was unused). */
+    private boolean helpKey;
 
     static boolean isBack(int i) {
         return i == 2 || i == 132 || i == 4;
@@ -50,6 +52,101 @@ abstract class BaseActivity extends Activity {
     }
 
     protected void onMenuKey() {
+        if (this.helpKey) {
+            showHelp();
+        }
+    }
+
+    /**
+     * Claim the left soft key for this screen. Help will not appear. Override
+     * {@link #onMenuKey} to handle the press. {@code label} null hides the key.
+     */
+    protected void claimLeftKey(String label) {
+        this.helpKey = false;
+        if (this.barLeft == null) {
+            return;
+        }
+        if (label == null || label.isEmpty()) {
+            setMenuVisible(false);
+            return;
+        }
+        this.barLeft.setText(label);
+        if (Str.rtl(this.lang)) {
+            this.barLeft.setTextDirection(View.TEXT_DIRECTION_RTL);
+        }
+        setMenuVisible(true);
+    }
+
+    /** Put "Help" on the left soft key, only on screens where that key is otherwise empty. */
+    protected void enableHelpKey() {
+        claimLeftKey(Help.label(this.lang));
+        this.helpKey = true;
+    }
+
+    boolean helpKeyEnabled() {
+        return this.helpKey;
+    }
+
+    /** The focused row's key, or null. */
+    protected String helpItemKey() {
+        return Help.rowKey(focused());
+    }
+
+    /** Str key for this screen's fallback help (e.g. {@code "settings"}). */
+    protected String helpScreenKey() {
+        return null;
+    }
+
+    /** When true, the short help note also offers a Full help row that opens {@link HelpActivity}. */
+    protected boolean helpOffersFullPage() {
+        return false;
+    }
+
+    protected void showHelp() {
+        if (this.popup != null && this.popup.isShowing()) {
+            return;
+        }
+        String item = helpItemKey();
+        String screen = helpScreenKey();
+        String body = Help.body(this.lang, item, screen);
+        if (body == null) {
+            return;
+        }
+        Popup p = newPopup(Help.title(this.lang, item, screen)).message(body);
+        if (helpOffersFullPage()) {
+            p.ui(Str.get(this.lang, "fullHelp"), new Runnable() {
+                @Override
+                public void run() {
+                    go(HelpActivity.class);
+                }
+            });
+        }
+        p.show(0);
+    }
+
+    /** Adds Help as the last item of a Menu popup. The help opens after the menu closes. */
+    protected Popup addHelpItem(Popup p) {
+        p.ui(Help.label(this.lang), new Runnable() {
+            @Override
+            public void run() {
+                showHelp();
+            }
+        });
+        return p;
+    }
+
+    /** Hide the Help label while a popup or picker is open (left would only dismiss it). */
+    protected void onOverlayOpen() {
+        if (this.helpKey) {
+            setMenuVisible(false);
+        }
+    }
+
+    protected void onOverlayClose() {
+        if (this.helpKey && this.barLeft != null) {
+            this.barLeft.setText(Help.label(this.lang));
+            setMenuVisible(true);
+        }
     }
 
     protected boolean onOkKey() {
@@ -196,6 +293,15 @@ abstract class BaseActivity extends Activity {
             if (isOk(keyCode) && keyEvent.getAction() == 0 && keyEvent.getRepeatCount() == 0) {
                 press(this.barOk);
             }
+            // Help kept on the left key (e.g. the resume dialog) must not be
+            // treated as Menu, which would dismiss the popup.
+            if (this.helpKey && isMenu(keyCode)) {
+                if (keyEvent.getAction() == 1) {
+                    press(this.barLeft);
+                    onMenuKey();
+                }
+                return true;
+            }
             if (this.popup.dispatch(keyEvent)) {
                 return true;
             }
@@ -292,6 +398,7 @@ abstract class BaseActivity extends Activity {
         // Like the Settings picker: scrim stops above the soft-key bar, Back reads "Cancel" while open.
         View bar = this.barOk != null ? (View) this.barOk.getParent() : null;
         popup2.bar(bar != null && bar.getHeight() > 0 ? bar.getHeight() : Ui.dp(this, 21.0f));
+        onOverlayOpen();
         if (this.barRight != null) {
             final CharSequence was = this.barRight.getText();
             this.barRight.setText(Str.get(this.lang, "cancel"));
@@ -300,7 +407,15 @@ abstract class BaseActivity extends Activity {
                 public void run() {
                     if (popup == popup2 || popup == null || !popup.isShowing()) {
                         barRight.setText(was);
+                        onOverlayClose();
                     }
+                }
+            });
+        } else {
+            popup2.onClose(new Runnable() {
+                @Override
+                public void run() {
+                    onOverlayClose();
                 }
             });
         }
