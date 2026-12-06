@@ -118,7 +118,7 @@ public class ExitHintTest {
     }
 
     @Test
-    public void hintDoesNotCoverHomeContent() {
+    public void hintOverlaysAndDoesNotReflowTheList() {
         for (String layout : Prefs.LAYOUTS) {
             for (String lang : new String[] {"en", "he"}) {
                 ctx.getSharedPreferences("siddur", 0).edit().clear().commit();
@@ -126,12 +126,24 @@ public class ExitHintTest {
                 prefs.setSetupDone();
                 prefs.lang(lang);
                 HomeActivity h = home(layout);
+                int padBefore = h.body.getPaddingBottom();
+                View lastRow = null;
+                int lastTop = 0;
+                int lastH = 0;
+                if (h.rowList != null && !h.rowList.rows.isEmpty()) {
+                    lastRow = h.rowList.rows.get(h.rowList.rows.size() - 1);
+                    lastTop = lastRow.getTop();
+                    lastH = lastRow.getHeight();
+                }
                 key(h, KeyEvent.KEYCODE_BACK);
                 // Do not settle() here: that runs delayed tasks and would fire the 2 s hide.
                 ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
                 TextView card = h.exitHint.view();
                 assertTrue(layout + " " + lang, h.exitHint.isShowing());
-                assertTrue(layout + " " + lang, h.exitHint.reservedPx() > 0);
+                assertEquals(layout + " " + lang + " hint must not reserve list padding",
+                        0, h.exitHint.reservedPx());
+                assertEquals(layout + " " + lang + " body padding must not change",
+                        padBefore, h.body.getPaddingBottom());
 
                 Rect hint = visible(card);
                 assertFalse(layout + " " + lang + " hint not visible", hint.isEmpty());
@@ -146,38 +158,39 @@ public class ExitHintTest {
                 assertTrue(layout + " " + lang,
                         card.getLeft() >= 0 && card.getRight() <= h.getWindow().getDecorView().getWidth());
 
-                ArrayList<View> focusables = new ArrayList<>();
-                h.body.addFocusables(focusables, View.FOCUS_DOWN, View.FOCUSABLES_ALL);
-                assertFalse(layout + " " + lang + " no rows", focusables.isEmpty());
-                for (View row : focusables) {
-                    Rect vis = new Rect();
-                    if (!row.getGlobalVisibleRect(vis)) {
-                        continue; // scrolled off: clipped, not drawn under the card
-                    }
-                    assertFalse(layout + " " + lang + " overlap " + vis + " vs " + hint,
-                            Rect.intersects(vis, hint));
+                // The hint overlays the list; it must not shrink or hide a row that was already on screen.
+                if (lastRow != null) {
+                    assertEquals(layout + " " + lang + " last row must stay put", lastTop, lastRow.getTop());
+                    assertEquals(layout + " " + lang, lastH, lastRow.getHeight());
                 }
             }
         }
     }
 
     @Test
-    public void lastListRowStaysVisibleAboveHint() {
+    public void lastListRowStaysInPlaceWhenHintShows() {
         HomeActivity h = home("list");
         SettingsD1Test.settle();
         h.rowList.focus(h.rowList.rows.size() - 1);
         SettingsD1Test.settle();
+        View last = h.rowList.rows.get(h.rowList.rows.size() - 1);
+        int topBefore = last.getTop();
+        int padBefore = h.body.getPaddingBottom();
+        int scrollBefore = h.rowList.scroll.getScrollY();
         key(h, KeyEvent.KEYCODE_BACK);
         ShadowLooper.idleMainLooper(400, TimeUnit.MILLISECONDS);
-        View last = h.rowList.rows.get(h.rowList.rows.size() - 1);
+        assertTrue(h.exitHint.isShowing());
+        assertEquals(0, h.exitHint.reservedPx());
+        assertEquals("list padding must not change", padBefore, h.body.getPaddingBottom());
+        assertEquals("list must not scroll because of the hint", scrollBefore, h.rowList.scroll.getScrollY());
+        assertEquals("last row must stay where it was", topBefore, last.getTop());
         Rect row = new Rect();
         assertTrue(last.getGlobalVisibleRect(row));
         assertEquals(last.getHeight(), row.height());
         Rect hint = visible(h.exitHint.view());
-        assertFalse(Rect.intersects(row, hint));
         View bar = (View) h.barOk.getParent();
-        assertTrue(row.bottom <= visible(bar).top);
-        assertTrue(row.bottom <= hint.top);
+        assertTrue("hint sits above the bar: " + hint + " " + visible(bar),
+                hint.bottom <= visible(bar).top);
     }
 
     private static Rect visible(View v) {

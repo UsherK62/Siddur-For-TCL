@@ -164,7 +164,7 @@ final class RowList {
         }
     }
 
-    /** Clips children to the padded viewport so a sliced row cannot paint past the list (e.g. onto the soft-key bar). */
+    /** Clips in content coordinates (offset by scrollY) so a scrolled list still fills to the bar. */
     static final class ClipScroll extends ScrollView {
         ClipScroll(Context context) {
             super(context);
@@ -174,7 +174,12 @@ final class RowList {
          * Clip applied in dispatchDraw, in content coordinates. View.draw() has
          * already translated the canvas by (-scrollX, -scrollY), so this rect
          * must be offset by the current scroll or the bottom of the viewport
-         * is clipped away after a scroll.
+         * is clipped away after a scroll (the original blank-box bug).
+         *
+         * The list fills down to the soft-key bar. A row that peeks by at
+         * least {@link Ui#minPeek} may be sliced by the bar edge. A smaller
+         * sliver (just a rounded cap) is hidden so it does not look like a
+         * blank box.
          */
         Rect contentClipRect() {
             int scrollX = getScrollX();
@@ -182,10 +187,6 @@ final class RowList {
             int left = getPaddingLeft();
             int top = getPaddingTop();
             int right = getWidth() - getPaddingRight();
-            // The list already sits above the soft-key bar. Padding is only a
-            // cushion; a card that ends in that cushion is still fully on screen
-            // and must stay visible. Hide a row only when it would cross the
-            // list's bottom (and paint a sliced card on or over the bar).
             int listBottom = getHeight();
             int bottom = listBottom;
             View child = getChildAt(0);
@@ -201,21 +202,34 @@ final class RowList {
                 }
                 if (column != null) {
                     int origin = frame.getTop() + column.getTop() - scrollY;
-                    int lastFull = top;
+                    int lastOk = top;
                     int slop = 2;
+                    int minPeek = Ui.minPeek(getContext());
+                    boolean fillToBar = false;
                     for (int i = 0; i < column.getChildCount(); i++) {
                         View row = column.getChildAt(i);
+                        if (row.getVisibility() != View.VISIBLE) {
+                            continue;
+                        }
                         int rowTop = row.getTop() + origin;
                         int rowBottom = row.getBottom() + origin;
                         int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
                         if (visible >= row.getHeight() - slop && visible > 0) {
-                            lastFull = Math.max(lastFull, Math.min(rowBottom, listBottom));
+                            lastOk = Math.max(lastOk, Math.min(rowBottom, listBottom));
+                        } else if (rowBottom > listBottom && rowTop < listBottom && visible >= minPeek) {
+                            // A real peek: fill to the bar so the row continues under the edge.
+                            fillToBar = true;
+                            lastOk = listBottom;
+                        } else if (rowBottom > listBottom && rowTop < listBottom && visible > 0) {
+                            // Cap-only sliver; keep lastOk at the previous row.
+                            break;
                         }
-                        // Do not stop at a row that is only sliced at the top
-                        // (it has scrolled off); keep looking for full rows below.
+                        // A row sliced only at the top has scrolled off; keep looking below.
                     }
-                    if (lastFull > top) {
-                        bottom = Math.min(listBottom, lastFull);
+                    if (fillToBar) {
+                        bottom = listBottom;
+                    } else if (lastOk > top) {
+                        bottom = Math.min(listBottom, lastOk);
                     }
                 }
             }

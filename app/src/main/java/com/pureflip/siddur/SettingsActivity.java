@@ -27,7 +27,7 @@ public class SettingsActivity extends BaseActivity {
     private static final float CARD_PAD_DP = 3.0f;
 
     private int keep = 0;
-    private SmoothScroll scroll;
+    SmoothScroll scroll;
     private LinearLayout content;
     /** Focusable rows in order. */
     final List<SetRow> rows = new ArrayList<>();

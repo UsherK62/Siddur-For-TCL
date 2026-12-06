@@ -11,6 +11,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import java.util.ArrayList;
 
 /**
  * A ScrollView that only moves when we tell it to, with one animation curve: scrollY over 180 ms,
@@ -116,9 +117,23 @@ final class SmoothScroll extends ScrollView {
         return fitted > 0 ? fitted : capPx;
     }
 
-    @Override
-    protected void dispatchDraw(Canvas canvas) {
-        canvas.save();
+    /**
+     * Clip applied in dispatchDraw. View.draw() has already translated the
+     * canvas by (-scrollX, -scrollY). Settings also scrolls by translating
+     * the child (virtY) and keeps mScrollY at 0, so the origin includes
+     * translationY. The rect is in content coordinates (offset by scroll)
+     * so a scrolled list is not clipped away (the original blank-box bug).
+     *
+     * The list fills down to the bar. A row that peeks by at least
+     * {@link Ui#minPeek} may be sliced by the bar edge. A smaller sliver
+     * (just a rounded cap / card padding) is hidden, and a section header
+     * with only such a cap under it is hidden too, so elevation cannot
+     * paint a lone cap. Cards at or below the clip have their elevation
+     * cleared for the duration of the draw.
+     */
+    Rect contentClipRect() {
+        int scrollX = getScrollX();
+        int scrollY = getScrollY();
         int left = getPaddingLeft();
         int top = getPaddingTop();
         int right = getWidth() - getPaddingRight();
@@ -127,9 +142,11 @@ final class SmoothScroll extends ScrollView {
         View child = getChildAt(0);
         if (child instanceof ViewGroup) {
             ViewGroup column = (ViewGroup) child;
-            int origin = column.getTop() + Math.round(column.getTranslationY());
-            int lastFull = top;
+            int origin = column.getTop() + Math.round(column.getTranslationY()) - scrollY;
+            int lastOk = top;
             int slop = 2;
+            int minPeek = Ui.minPeek(getContext());
+            boolean fillToBar = false;
             for (int i = 0; i < column.getChildCount(); i++) {
                 View row = column.getChildAt(i);
                 if (row.getVisibility() != View.VISIBLE) {
@@ -137,20 +154,231 @@ final class SmoothScroll extends ScrollView {
                 }
                 int rowTop = row.getTop() + origin;
                 int rowBottom = row.getBottom() + origin;
-                int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
-                if (visible >= row.getHeight() - slop && visible > 0) {
-                    lastFull = Math.max(lastFull, Math.min(rowBottom, listBottom));
-                } else if (rowTop < listBottom && visible > 0) {
-                    break;
+                if (isRowGroup(row)) {
+                    Peek p = peekGroup((ViewGroup) row, rowTop, rowBottom, top, listBottom, slop, minPeek);
+                    if (p.fillToBar) {
+                        fillToBar = true;
+                        lastOk = listBottom;
+                        break;
+                    }
+                    if (p.lastOk > lastOk) {
+                        lastOk = p.lastOk;
+                    }
+                    if (p.capOnly) {
+                        break;
+                    }
+                } else {
+                    int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
+                    if (visible >= row.getHeight() - slop && visible > 0) {
+                        View next = nextVisible(column, i);
+                        // Hide a lone section header when its card has only a
+                        // cap in the viewport (elevation would leak a sliver).
+                        if (isRowGroup(next) && !containsFocus(next)
+                                && !cardHasPeek(next, origin, top, listBottom, slop, minPeek)) {
+                            break;
+                        }
+                        lastOk = Math.max(lastOk, Math.min(rowBottom, listBottom));
+                    } else if (rowBottom > listBottom && rowTop < listBottom && visible >= minPeek) {
+                        fillToBar = true;
+                        lastOk = listBottom;
+                    } else if (rowBottom > listBottom && rowTop < listBottom && visible > 0) {
+                        break;
+                    }
                 }
             }
-            if (lastFull > top) {
-                bottom = Math.min(listBottom, lastFull);
+            if (fillToBar) {
+                bottom = listBottom;
+            } else if (lastOk > top) {
+                bottom = Math.min(listBottom, lastOk);
             }
         }
-        canvas.clipRect(left, top, right, bottom);
-        super.dispatchDraw(canvas);
-        canvas.restore();
+        return new Rect(left + scrollX, top + scrollY, right + scrollX, bottom + scrollY);
+    }
+
+    static final class Peek {
+        boolean fillToBar;
+        boolean capOnly;
+        int lastOk;
+    }
+
+    static Peek peekGroup(ViewGroup group, int rowTop, int rowBottom, int top, int listBottom,
+            int slop, int minPeek) {
+        Peek p = new Peek();
+        p.lastOk = top;
+        int innerOrigin = rowTop;
+        boolean anyFull = false;
+        int lastRowFull = top;
+        int lastInnerBottom = innerOrigin;
+        int tall = 0;
+        boolean slicedPeek = false;
+        boolean slicedCap = false;
+        for (int j = 0; j < group.getChildCount(); j++) {
+            View inner = group.getChildAt(j);
+            if (inner.getVisibility() != View.VISIBLE || inner.getHeight() <= 2) {
+                continue;
+            }
+            tall++;
+            int it = inner.getTop() + innerOrigin;
+            int ib = inner.getBottom() + innerOrigin;
+            lastInnerBottom = ib;
+            int visible = Math.min(ib, listBottom) - Math.max(it, top);
+            if (visible >= inner.getHeight() - slop && visible > 0) {
+                anyFull = true;
+                lastRowFull = Math.max(lastRowFull, Math.min(ib, listBottom));
+            } else if (ib > listBottom && it < listBottom && visible >= minPeek) {
+                slicedPeek = true;
+                break;
+            } else if (ib > listBottom && it < listBottom && visible > 0) {
+                slicedCap = true;
+                break;
+            }
+        }
+        if (slicedPeek) {
+            p.fillToBar = true;
+            p.lastOk = listBottom;
+            return p;
+        }
+        if (anyFull) {
+            if (!slicedCap && lastRowFull >= lastInnerBottom - slop
+                    && rowBottom <= listBottom + slop) {
+                p.lastOk = Math.min(rowBottom, listBottom);
+            } else {
+                p.lastOk = lastRowFull;
+            }
+        } else if (slicedCap || (rowTop < listBottom && rowBottom > listBottom)) {
+            p.capOnly = true;
+        } else if (tall == 0) {
+            int visible = Math.min(rowBottom, listBottom) - Math.max(rowTop, top);
+            if (visible >= group.getHeight() - slop && visible > 0) {
+                p.lastOk = Math.min(rowBottom, listBottom);
+            } else if (rowBottom > listBottom && rowTop < listBottom && visible >= minPeek) {
+                p.fillToBar = true;
+                p.lastOk = listBottom;
+            } else if (rowBottom > listBottom && rowTop < listBottom && visible > 0) {
+                p.capOnly = true;
+            }
+        }
+        return p;
+    }
+
+    /** A vertical group of real rows (a Settings / reminder card), not a header. */
+    static boolean isRowGroup(View view) {
+        if (!(view instanceof LinearLayout) || view instanceof SetRow) {
+            return false;
+        }
+        LinearLayout ll = (LinearLayout) view;
+        if (ll.getOrientation() != LinearLayout.VERTICAL) {
+            return false;
+        }
+        int tall = 0;
+        for (int i = 0; i < ll.getChildCount(); i++) {
+            View c = ll.getChildAt(i);
+            if (c.getVisibility() == View.VISIBLE && c.getHeight() > 2) {
+                tall++;
+            }
+        }
+        return tall >= 1;
+    }
+
+    static boolean cardHasPeek(View card, int origin, int top, int listBottom, int slop, int minPeek) {
+        if (!(card instanceof ViewGroup)) {
+            return false;
+        }
+        ViewGroup group = (ViewGroup) card;
+        int innerOrigin = card.getTop() + origin;
+        for (int j = 0; j < group.getChildCount(); j++) {
+            View inner = group.getChildAt(j);
+            if (inner.getVisibility() != View.VISIBLE || inner.getHeight() <= 2) {
+                continue;
+            }
+            int it = inner.getTop() + innerOrigin;
+            int ib = inner.getBottom() + innerOrigin;
+            int visible = Math.min(ib, listBottom) - Math.max(it, top);
+            if (visible >= inner.getHeight() - slop && visible > 0) {
+                return true;
+            }
+            if (ib > listBottom && it < listBottom && visible >= minPeek) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static View nextVisible(ViewGroup column, int from) {
+        for (int i = from + 1; i < column.getChildCount(); i++) {
+            View v = column.getChildAt(i);
+            if (v.getVisibility() == View.VISIBLE) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    static boolean containsFocus(View view) {
+        if (view == null) {
+            return false;
+        }
+        if (view.hasFocus() || view.isFocused()) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) view;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (containsFocus(g.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        Rect clip = contentClipRect();
+        // Elevated cards at or below the clip still paint a rounded cap:
+        // RenderNode shadows / outlines are not cut by canvas.clipRect.
+        // Drop their elevation (and alpha) for this draw only, then restore.
+        ArrayList<View> hidden = null;
+        ArrayList<Float> elev = null;
+        ArrayList<Float> alpha = null;
+        View child = getChildAt(0);
+        if (child instanceof ViewGroup) {
+            ViewGroup column = (ViewGroup) child;
+            int origin = column.getTop() + Math.round(column.getTranslationY()) - getScrollY();
+            int clipBottom = clip.bottom - getScrollY();
+            for (int i = 0; i < column.getChildCount(); i++) {
+                View row = column.getChildAt(i);
+                if (!isRowGroup(row) || row.getVisibility() != View.VISIBLE) {
+                    continue;
+                }
+                int rowTop = row.getTop() + origin;
+                if (rowTop >= clipBottom) {
+                    if (hidden == null) {
+                        hidden = new ArrayList<>();
+                        elev = new ArrayList<>();
+                        alpha = new ArrayList<>();
+                    }
+                    hidden.add(row);
+                    elev.add(row.getElevation());
+                    alpha.add(row.getAlpha());
+                    row.setElevation(0.0f);
+                    row.setAlpha(0.0f);
+                }
+            }
+        }
+        canvas.save();
+        canvas.clipRect(clip.left, clip.top, clip.right, clip.bottom);
+        try {
+            super.dispatchDraw(canvas);
+        } finally {
+            canvas.restore();
+            if (hidden != null) {
+                for (int i = 0; i < hidden.size(); i++) {
+                    hidden.get(i).setElevation(elev.get(i));
+                    hidden.get(i).setAlpha(alpha.get(i));
+                }
+            }
+        }
     }
 
     @Override

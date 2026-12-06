@@ -169,6 +169,15 @@ final class Ui {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, f, context.getResources().getDisplayMetrics()));
     }
 
+    /**
+     * Smallest slice of a row that may peek at the bottom of a list. Below this
+     * (just a rounded cap / card padding) is hidden so it does not look like a
+     * blank box. 12 dp is just over the 11 dp card corner radius.
+     */
+    static int minPeek(Context context) {
+        return dp(context, 12.0f);
+    }
+
     static TextView text(Context context, CharSequence charSequence, float f, int i, Typeface typeface) {
         return style(new TextView(context), charSequence, f, i, typeface);
     }

@@ -439,7 +439,6 @@ public class HomeActivity extends BaseActivity {
         linearLayout.setClipChildren(true);
         linearLayout.addView(dateBlock());
         this.rowList = new RowList(this, this.pal, false, 7, 2, 3);
-        this.rowList.clipToBounds(Ui.dp(this, 6.0f));
         // Two-line Now: Hebrew on top, right-aligned / RTL; English underneath, left-aligned.
         // always() marquees a line that is itself longer than the card width, even unfocused.
         LinearLayout linearLayout2 = new LinearLayout(this);
@@ -845,25 +844,8 @@ public class HomeActivity extends BaseActivity {
             View bar = (View) this.barOk.getParent();
             int barPx = bar.getHeight() > 0 ? bar.getHeight() : Ui.dp(this, 21.0f);
             this.exitHint = new ExitHint(this, this.top, this.body, this.pal, this.lang, barPx);
-            this.exitHint.setAfterReserve(new Runnable() {
-                @Override
-                public void run() {
-                    keepFocusedRowVisible();
-                }
-            });
         }
         return this.exitHint;
-    }
-
-    /** After the exit card takes a gap at the bottom, keep the focused row fully above it. */
-    private void keepFocusedRowVisible() {
-        if (this.rowList == null) {
-            return;
-        }
-        View focused = focused();
-        if (focused != null && this.rowList.rows.contains(focused)) {
-            this.rowList.reveal(focused);
-        }
     }
 
     @Override

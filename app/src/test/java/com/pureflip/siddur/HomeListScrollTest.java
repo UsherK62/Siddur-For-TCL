@@ -117,6 +117,50 @@ public class HomeListScrollTest {
     }
 
     @Test
+    public void homeListFillsDownToTheBar() {
+        android.content.Context ctx = RuntimeEnvironment.getApplication();
+        HomeActivity h = Robolectric.buildActivity(HomeActivity.class, new Intent(ctx, HomeActivity.class)).setup().get();
+        SettingsD1Test.settle();
+
+        RowList list = h.rowList;
+        RowList.ClipScroll clipScroll = (RowList.ClipScroll) list.scroll;
+        int listH = list.scroll.getHeight();
+        Rect clip = clipScroll.contentClipRect();
+        // At the top of the list a later card (Brachos) peeks under the bar.
+        // The clip must run to the list bottom so there is no empty strip.
+        assertTrue("clip fills to the bar at the top of the list; clip=" + clip
+                        + " listH=" + listH,
+                clip.bottom >= listH - 2);
+
+        View root = h.getWindow().getDecorView();
+        Bitmap bmp = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(bmp));
+        View bar = (View) h.barOk.getParent();
+        int[] bl = new int[2];
+        bar.getLocationOnScreen(bl);
+        int barTop = bl[1];
+        int bg = h.pal.bg;
+        int empty = 0;
+        for (int y = barTop - 1; y >= 0; y--) {
+            boolean onlyBg = true;
+            for (int x = 8; x < bmp.getWidth() - 8; x++) {
+                if (!sameColor(bmp.getPixel(x, y), bg)) {
+                    onlyBg = false;
+                    break;
+                }
+            }
+            if (!onlyBg) {
+                break;
+            }
+            empty++;
+        }
+        assertTrue("no empty strip above the soft-key bar (empty=" + empty + " barTop=" + barTop + ")",
+                empty <= 4);
+
+        h.finish();
+    }
+
+    @Test
     public void clipRectFollowsScrollY() {
         android.content.Context ctx = RuntimeEnvironment.getApplication();
         HomeActivity h = Robolectric.buildActivity(HomeActivity.class, new Intent(ctx, HomeActivity.class)).setup().get();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.4
+
+What's new:
+- Lists now fill down to the soft-key bar, with no empty strip. A last row may peek under the bar.
+- The "Press again to exit" hint floats over the list and no longer shrinks it.
+- Settings and pop-up pickers no longer show a sliver of the next card when scrolling.
+
 ## 0.2.3
 
 What's new:

@@ -13,8 +13,8 @@ import android.widget.TextView;
  * Back again within {@link #WINDOW_MS} exits. It fades away on its own, or as soon as any other key is pressed.
  * Not focusable and no scrim, so the screen under it keeps working.
  *
- * <p>While it is showing, the home body keeps a gap of this card's height plus a little space, so the card
- * never covers a list row, the Now card, or the carousel card. That gap is cleared when the card is gone.
+ * <p>The card is drawn on top of the list and never changes the list's padding or height, so the
+ * rows do not reflow or shrink when it appears.
  */
 final class ExitHint {
     static final long WINDOW_MS = 2000L;
@@ -32,8 +32,6 @@ final class ExitHint {
     private final String palId;
     private long until;
     private boolean showing;
-    private int savedPad = -1;
-    private Runnable afterReserve;
     private final Runnable timeout = new Runnable() {
         @Override
         public void run() {
@@ -71,10 +69,6 @@ final class ExitHint {
         return this.palId.equals(p.id) && this.lang.equals(lang);
     }
 
-    void setAfterReserve(Runnable r) {
-        this.afterReserve = r;
-    }
-
     boolean isShowing() {
         return this.showing;
     }
@@ -103,13 +97,9 @@ final class ExitHint {
                 lp.rightMargin = side;
                 this.host.addView(this.card, lp);
             }
-            reserve();
             this.card.setAlpha(0.0f);
             this.card.setTranslationY(Ui.dp(this.card.getContext(), 6.0f));
             this.card.animate().alpha(1.0f).translationY(0.0f).setDuration(FADE_MS).start();
-            if (this.afterReserve != null) {
-                this.content.post(this.afterReserve);
-            }
         }
         this.card.postDelayed(this.timeout, WINDOW_MS);
     }
@@ -126,7 +116,6 @@ final class ExitHint {
     private void hide(boolean immediate) {
         this.card.removeCallbacks(this.timeout);
         if (!this.showing && this.card.getParent() == null) {
-            release();
             return;
         }
         this.showing = false;
@@ -148,41 +137,14 @@ final class ExitHint {
         }).start();
     }
 
-    /** Height of the gap kept at the bottom of the home body, or 0 when the card is gone. */
+    /** Always 0: the hint overlays the list and never reserves body padding. */
     int reservedPx() {
-        return this.savedPad < 0 ? 0 : this.content.getPaddingBottom() - this.savedPad;
-    }
-
-    private void reserve() {
-        Context c = this.card.getContext();
-        int side = Ui.dp(c, 12.0f);
-        int maxW = this.host.getWidth() > 0 ? this.host.getWidth() - side * 2 : Ui.dp(c, 240.0f) - side * 2;
-        if (maxW < 1) {
-            maxW = Ui.dp(c, 200.0f);
-        }
-        this.card.measure(View.MeasureSpec.makeMeasureSpec(maxW, View.MeasureSpec.AT_MOST),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        int space = this.card.getMeasuredHeight() + Ui.dp(c, GAP_BAR_DP) + Ui.dp(c, GAP_CONTENT_DP);
-        if (this.savedPad < 0) {
-            this.savedPad = this.content.getPaddingBottom();
-        }
-        this.content.setPadding(this.content.getPaddingLeft(), this.content.getPaddingTop(),
-                this.content.getPaddingRight(), this.savedPad + space);
-    }
-
-    private void release() {
-        if (this.savedPad < 0) {
-            return;
-        }
-        this.content.setPadding(this.content.getPaddingLeft(), this.content.getPaddingTop(),
-                this.content.getPaddingRight(), this.savedPad);
-        this.savedPad = -1;
+        return 0;
     }
 
     private void detach() {
         if (this.card.getParent() != null) {
             this.host.removeView(this.card);
         }
-        release();
     }
 }
