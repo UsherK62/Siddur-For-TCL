@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.6
+
+What's new:
+- Reminder notifications redone. Own siddur icon in the app's green, a clear title (Krias Shema, Mincha, Sefiras HaOmer, Kiddush Levana, Yahrzeit tonight / today) and the zman in the text (for example "Shkiah at 4:29 PM", "Tonight's count: 10"). English UI is English only, Hebrew UI is Hebrew only.
+- A tap opens the right place: the tefillah, Sefiras HaOmer, Kiddush Levana, or that yahrzeit's own page. Back walks out through the app.
+- Separate notification channels (Krias Shema, Mincha, Sefiras HaOmer, Kiddush Levana, Yahrzeit). One notification per reminder, replaced rather than stacked. Old ones go away by themselves when the zman has passed.
+- Snooze 10 min on the reminders where it still helps.
+- Turning a reminder on late still fires it when it still matters (tonight's Omer, Levana, a Shema or Mincha inside the lead time, a yahrzeit evening or day).
+- Reminders replan after reboot, app update, time or time zone change, and after changing city, place, nusach or language. Deleting a yahrzeit cancels its reminders.
+- Settings: the Home cards list now says Back instead of Cancel (its switches save at once). Read-only help pop-ups and the Light/Dark colors step also say Back.
+
 ## 0.2.5
 
 What's new:

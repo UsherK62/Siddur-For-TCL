@@ -64,6 +64,13 @@ public class SettingsActivity extends BaseActivity {
         bundle.putInt("focus", at >= 0 ? at : this.keep);
     }
 
+    /** City, place, nusach and language all change the reminder times or wording: replan on the way out. */
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Reminders.ensureScheduled(this);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -591,6 +598,8 @@ public class SettingsActivity extends BaseActivity {
     private void showThemeGroup(final String[] ids) {
         boolean dark = Pal.of(ids[0]).dark;
         final ChoicePopup p = newChoice(dark ? "themesDarkColors" : "themesLightColors");
+        // Step 2: the right key returns to Light / Dark, it does not discard anything.
+        this.barRight.setText(Str.get(this.lang, "back"));
         int sel = 0;
         boolean inGroup = false;
         for (int i = 0; i < ids.length; i++) {
@@ -672,7 +681,8 @@ public class SettingsActivity extends BaseActivity {
         int barPx = bar.getHeight() > 0 ? bar.getHeight() : Ui.dp(this, 21.0f);
         final HomeCardsPopup made = new HomeCardsPopup(this, this.top, this.pal, this.lang, this.prefs, barPx);
         this.cardsPopup = made;
-        this.barRight.setText(Str.get(this.lang, "cancel"));
+        // The toggles save as you press OK, so there is nothing to cancel: the right key just goes back.
+        this.barRight.setText(Str.get(this.lang, "back"));
         onOverlayOpen();
         final int back = this.keep;
         made.onChange(new HomeCardsPopup.Listener() {

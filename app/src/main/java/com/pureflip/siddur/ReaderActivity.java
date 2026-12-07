@@ -231,6 +231,7 @@ public class ReaderActivity extends BaseActivity {
                 updateProgress(false);
                 if ("omer".equals(getIntent().getStringExtra("section"))) {
                     prefs.omerOpenedDay(ReminderTimes.heKey(Luach.current(prefs).hebrewToday()));
+                    Reminders.omerCounted(ReaderActivity.this);
                 }
                 maybeOfferResume();
             }
@@ -961,6 +962,7 @@ public class ReaderActivity extends BaseActivity {
         claimLeftKey(null);
         Popup help = newPopup(Str.get(this.lang, "rememberPlace")).message(Help.item(this.lang, "resume"));
         this.switchingToHelp = false;
+        rightKeyBack();
         help.show(0);
     }
 

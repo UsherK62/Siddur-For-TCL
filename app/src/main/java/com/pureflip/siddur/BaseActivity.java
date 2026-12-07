@@ -113,6 +113,7 @@ abstract class BaseActivity extends Activity {
             return;
         }
         Popup p = newPopup(Help.title(this.lang, item, screen)).message(body);
+        rightKeyBack();
         if (helpOffersFullPage()) {
             p.ui(Str.get(this.lang, "fullHelp"), new Runnable() {
                 @Override
@@ -122,6 +123,13 @@ abstract class BaseActivity extends Activity {
             });
         }
         p.show(0);
+    }
+
+    /** Read-only popups change nothing, so the right key says Back instead of Cancel (restored on close). */
+    protected void rightKeyBack() {
+        if (this.barRight != null) {
+            this.barRight.setText(Str.get(this.lang, "back"));
+        }
     }
 
     /** Adds Help as the last item of a Menu popup. The help opens after the menu closes. */

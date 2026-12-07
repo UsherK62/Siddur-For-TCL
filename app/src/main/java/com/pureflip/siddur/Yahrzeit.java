@@ -102,10 +102,6 @@ final class Yahrzeit {
         return n + " " + bb + " " + f;
     }
 
-    String notifyText() {
-        return "יארצייט · " + displayName();
-    }
-
     static String relLabel(String lang, String key) {
         if (key == null || key.isEmpty()) {
             return "";

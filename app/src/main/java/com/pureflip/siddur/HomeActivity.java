@@ -81,7 +81,7 @@ public class HomeActivity extends BaseActivity {
             Doc.preload(this, this.prefs.nusach(), Names.HOME_DOC[this.nowTef]);
         }
         Ui.preloadSettingsFonts();
-        Reminders.scheduleAll(this);
+        Reminders.ensureScheduled(this);
     }
 
     private int currentFocusIndex() {

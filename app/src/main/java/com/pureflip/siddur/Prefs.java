@@ -475,6 +475,49 @@ final class Prefs {
         this.sp.edit().putInt("autoScrollSpeed", n).apply();
     }
 
+    // --- reminder bookkeeping (see Reminders) ---
+    private static final long FIRED_KEEP_MS = 4L * 24 * 60 * 60 * 1000;
+
+    /** Occurrence keys already notified (so a catch-up alarm never repeats), newest last. */
+    java.util.Set<String> firedKeys() {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String line : str("remFired", "").split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab > 0) {
+                out.add(line.substring(0, tab));
+            }
+        }
+        return out;
+    }
+
+    void markFired(String key, long nowMs) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : str("remFired", "").split("\n")) {
+            int tab = line.indexOf('\t');
+            if (tab <= 0 || line.substring(0, tab).equals(key)) {
+                continue;
+            }
+            try {
+                if (nowMs - Long.parseLong(line.substring(tab + 1)) > FIRED_KEEP_MS) {
+                    continue;
+                }
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            sb.append(line).append('\n');
+        }
+        sb.append(key).append('\t').append(nowMs).append('\n');
+        this.sp.edit().putString("remFired", sb.toString()).apply();
+    }
+
+    /** Request codes of the alarms we scheduled last time, comma separated. */
+    String remAlarmCodes() { return str("remAlarmCodes", ""); }
+    void remAlarmCodes(String csv) { this.sp.edit().putString("remAlarmCodes", csv).apply(); }
+    String remSignature() { return str("remSig", ""); }
+    void remSignature(String sig) { this.sp.edit().putString("remSig", sig).apply(); }
+    boolean remLegacyCleared() { return bool("remLegacyCleared", false); }
+    void remLegacyCleared(boolean on) { this.sp.edit().putBoolean("remLegacyCleared", on).apply(); }
+
     String omerOpenedDay() { return str("omerOpenedDay", ""); }
     void omerOpenedDay(String day) { this.sp.edit().putString("omerOpenedDay", day).apply(); }
 

@@ -77,12 +77,21 @@
             android:configChanges="keyboard|keyboardHidden|navigation"
             android:screenOrientation="portrait" />
 
+        <!-- Our own alarms and the Snooze button. Not exported. -->
         <receiver
             android:name=".ReminderReceiver"
+            android:exported="false" />
+
+        <!-- Boot, app update, clock and time zone changes: plan the reminders again. -->
+        <receiver
+            android:name=".ReminderSystemReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
     </application>

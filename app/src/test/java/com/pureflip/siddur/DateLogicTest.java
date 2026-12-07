@@ -208,7 +208,6 @@ public class DateLogicTest {
         old.kaddish = true;
         Yahrzeit y = Yahrzeit.dec(old.enc());
         assertEquals("ר׳ משה בן יעקב", y.displayName());
-        assertEquals("יארצייט · ר׳ משה בן יעקב", y.notifyText());
         assertEquals("father", y.relation);
         assertEquals("בית עולם קראון הייטס", y.place);
         assertEquals("אמר תהלים כל יום", y.notes);

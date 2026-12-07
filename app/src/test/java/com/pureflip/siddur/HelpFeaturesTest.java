@@ -111,7 +111,7 @@ public class HelpFeaturesTest {
         assertTrue(a.popup.hasMessage());
         assertEquals(Str.get("en", "hideNotes"), a.popup.titleForTest());
         assertEquals(Str.get("en", "help_hideNotes"), a.popup.messageText().toString());
-        assertEquals("Cancel", a.barRight.getText().toString());
+        assertEquals("Back", a.barRight.getText().toString());
         assertEquals(View.INVISIBLE, a.barLeft.getVisibility());
         View rule = a.getWindow().getDecorView().findViewWithTag("titleRule");
         assertNotNull("help popup should draw a thin line under the title", rule);
