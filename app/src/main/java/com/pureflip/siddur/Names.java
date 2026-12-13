@@ -3,7 +3,7 @@ package com.pureflip.siddur;
 final class Names {
     static final String[] HOME_ID = {"shacharis", "mincha", "maariv", "omer", "levana", "bentching", "brachos", "b_hamita", "tehillim", "bookmarks"};
     static final String[] HOME_EN = {"Shacharis", "Mincha", "Maariv", "Sefiras HaOmer", "Kiddush Levana", "Birkas Hamazon", "Brachos", "Shema al Hamitah", "Tehillim", "Bookmarks"};
-    static final String[] HOME_HE = {"שחרית", "מנחה", "מעריב", "ספירת העומר", "ברכת הלבנה", "ברכת המזון", "ברכות", "קריאת שמע שעל המיטה", "תהילים", "סימניות"};
+    static final String[] HOME_HE = {"שחרית", "מנחה", "מעריב", "ספירת העומר", "ברכת הלבנה", "ברכת המזון", "ברכות", "קריאת שמע שעל המיטה", "תהלים", "סימנים"};
     static final String[] HOME_DOC = {"shacharis", "mincha", "maariv", "maariv", "maariv", "bentching", null, "b_hamita", null, null};
     static final int OMER = 3;
     static final int LEVANA = 4;
@@ -61,7 +61,7 @@ final class Names {
                 return BRACHOS_HE[i];
             }
         }
-        return "tehillim".equals(doc) ? "תהילים" : doc;
+        return "tehillim".equals(doc) ? "תהלים" : doc;
     }
 
     /** Nusachs that have Sefiras HaOmer in Maariv. Ari has none; do not invent it. */

@@ -345,7 +345,7 @@ public class SmoothnessTest {
         Popup p = r.popup;
         assertNotNull(p);
         assertTrue(p.isShowing());
-        assertEquals(Str.get(r.lang, "cancel"), r.barRight.getText().toString());
+        assertEquals(Str.get(r.lang, "back"), r.barRight.getText().toString());
         r.dispatchKeyEvent(down(KeyEvent.KEYCODE_DPAD_DOWN, 0)); // "add bookmark"
         r.dispatchKeyEvent(up(KeyEvent.KEYCODE_DPAD_DOWN));
         settle();

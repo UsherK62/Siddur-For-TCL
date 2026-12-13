@@ -232,6 +232,9 @@ public class SettingsActivity extends BaseActivity {
         TextView h = Ui.line(this, he, 12.0f, this.pal.head, Ui.face("he", 700));
         Ui.hebrew(h);
         head.addView(e, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        if (Str.rtl(this.lang)) {
+            e.setVisibility(View.GONE);
+        }
         head.addView(h, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, HEAD_DP));
         if (gapAbove) {

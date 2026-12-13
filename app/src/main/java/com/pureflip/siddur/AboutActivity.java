@@ -25,7 +25,7 @@ public class AboutActivity extends BaseActivity {
         linearLayout.setOrientation(LinearLayout.VERTICAL);
         linearLayout.setPadding(Ui.dp(this, 10.0f), Ui.dp(this, 8.0f), Ui.dp(this, 10.0f), Ui.dp(this, 16.0f));
         boolean rtl = Str.rtl(this.lang);
-        TextView text = Ui.text(this, rtl ? "סידור · PureFlip" : "PureFlip Siddur · סידור", 16.0f, this.pal.ink, Ui.plexBold);
+        TextView text = Ui.text(this, rtl ? "סידור פיורפליפ" : "PureFlip Siddur", 16.0f, this.pal.ink, Ui.plexBold);
         if (rtl) {
             Ui.hebrew(text);
         } else {

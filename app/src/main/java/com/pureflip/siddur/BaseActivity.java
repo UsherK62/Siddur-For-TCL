@@ -38,6 +38,8 @@ abstract class BaseActivity extends Activity {
     protected FrameLayout top;
     /** Left soft key shows Help and opens {@link #showHelp()} (only when the left key was unused). */
     private boolean helpKey;
+    /** The left key was hidden because a popup is open (a stale "Menu" must not show under a popup). */
+    private boolean leftHiddenByOverlay;
 
     static boolean isBack(int i) {
         return i == 2 || i == 132 || i == 4;
@@ -147,10 +149,20 @@ abstract class BaseActivity extends Activity {
     protected void onOverlayOpen() {
         if (this.helpKey) {
             setMenuVisible(false);
+            return;
+        }
+        // Menu / other left keys do nothing useful while a popup is open: hide the label.
+        if (this.barLeft != null && this.barLeft.getVisibility() == View.VISIBLE) {
+            this.leftHiddenByOverlay = true;
+            setMenuVisible(false);
         }
     }
 
     protected void onOverlayClose() {
+        if (this.leftHiddenByOverlay) {
+            this.leftHiddenByOverlay = false;
+            setMenuVisible(true);
+        }
         if (this.helpKey && this.barLeft != null) {
             this.barLeft.setText(Help.label(this.lang));
             setMenuVisible(true);

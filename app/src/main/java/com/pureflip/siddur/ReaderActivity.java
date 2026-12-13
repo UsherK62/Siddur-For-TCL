@@ -522,7 +522,7 @@ public class ReaderActivity extends BaseActivity {
                 paraView.setPadding(Ui.dp(ReaderActivity.this, 10.0f), Ui.dp(ReaderActivity.this, item.level != 1 ? 7.0f : 10.0f), Ui.dp(ReaderActivity.this, 13.0f), Ui.dp(ReaderActivity.this, 2.0f));
                 if (ReaderActivity.this.collapsed(intValue)) {
                     SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(item.plain);
-                    spannableStringBuilder.append('\n');
+                    spannableStringBuilder.append("  \u00b7  ");
                     int length = spannableStringBuilder.length();
                     spannableStringBuilder.append((CharSequence) Str.get(ReaderActivity.this.lang, "notSaid"));
                     spannableStringBuilder.setSpan(new RelativeSizeSpan(0.62f), length, spannableStringBuilder.length(), 33);
@@ -758,6 +758,50 @@ public class ReaderActivity extends BaseActivity {
         }, 250L);
     }
 
+    /**
+     * After a section jump the target heading must sit exactly at the top of the list, or the last few
+     * pixels of the paragraph before it stay visible as a sliver under the progress bar. The glide can end
+     * a little short or the list can lay out again after it, so once the glide is done the position is
+     * checked on the laid-out views and corrected by the exact remaining distance. A heading near the end
+     * of the tefillah cannot reach the top; there the list is already scrolled as far as it goes.
+     */
+    private boolean jumpSettling;
+    private boolean settleRetried;
+    private final Runnable settleJump = new Runnable() {
+        @Override
+        public void run() {
+            jumpSettling = false;
+            if (list == null) {
+                return;
+            }
+            finishGlide();
+
+            ParaView v = viewAt(cur);
+            if (v == null) {
+                list.setSelectionFromTop(cur, 0);
+                if (!settleRetried) {
+                    settleRetried = true;
+                    list.post(settleJump); // check again once the target is laid out
+                }
+                return;
+            }
+            int d = v.getTop();
+            if (d > 0 && !list.canScrollVertically(1)) {
+                return; // at the end of the list
+            }
+            if (d != 0) {
+                list.scrollListBy(d);
+            }
+        }
+    };
+
+    private void settleJumpSoon(long delay) {
+        jumpSettling = true;
+        settleRetried = false;
+        this.list.removeCallbacks(settleJump);
+        this.list.postDelayed(settleJump, delay);
+    }
+
     private void jumpTo(final int target) {
         finishGlide();
         if (target < 0 || target >= this.vis.size()) {
@@ -770,10 +814,11 @@ public class ReaderActivity extends BaseActivity {
         this.cur = target;
         ParaView viewAt2 = viewAt(target);
         if (viewAt2 != null) {
-            int top = viewAt2.getTop() - margin();
+            int top = viewAt2.getTop();
             if (top != 0) {
                 glide(top, 220);
             }
+            settleJumpSoon(260L);
             this.list.postDelayed(new Runnable() {
                 @Override
                 public void run() {
@@ -789,8 +834,9 @@ public class ReaderActivity extends BaseActivity {
             this.list.animate().alpha(0.0f).setDuration(90L).withEndAction(new Runnable() {
                 @Override
                 public void run() {
-                    ReaderActivity.this.list.setSelectionFromTop(target, ReaderActivity.this.margin());
+                    ReaderActivity.this.list.setSelectionFromTop(target, 0);
                     ReaderActivity.this.adapter.notifyDataSetChanged();
+                    ReaderActivity.this.settleJumpSoon(0L);
                     ReaderActivity.this.list.animate().alpha(1.0f).setDuration(160L).start();
                 }
             }).start();
@@ -798,19 +844,66 @@ public class ReaderActivity extends BaseActivity {
         updateProgress(true);
     }
 
+    /** Hallel heading on a day Hallel is not said (shown collapsed as "Not said today"). */
+    private boolean hiddenHallel(Doc.Item item) {
+        return item.heading && hasCond(item, "hallel") && !item.activeIn(this.active);
+    }
+
+    private boolean isSectionHead(int visPos) {
+        Doc.Item item = this.d.items.get(this.vis.get(visPos).intValue());
+        return item.heading && item.level <= 2 && !hiddenHallel(item);
+    }
+
+    /**
+     * Start of the section group that contains visible position {@code p}: nested headings that follow
+     * each other with nothing but headings between them start at the same place, so they are one stop.
+     */
+    private int groupStart(int p) {
+        while (p > 0) {
+            Doc.Item prev = this.d.items.get(this.vis.get(p - 1).intValue());
+            if (!prev.heading) {
+                break;
+            }
+            p--;
+        }
+        return p;
+    }
+
     /** Jumps to the next / previous section heading (level 1 or 2); past the ends goes to the last / first paragraph. */
     private void section(int dir) {
-        if (this.d == null) {
+        if (this.d == null || this.vis.isEmpty()) {
             return;
         }
-        for (int i = this.cur + dir; i >= 0 && i < this.vis.size(); i += dir) {
-            Doc.Item item = this.d.items.get(this.vis.get(i));
-            if (item.heading && item.level <= 2) {
+        int group = groupStart(Math.max(0, Math.min(this.cur, this.vis.size() - 1)));
+        if (dir > 0) {
+            for (int i = this.cur + 1; i < this.vis.size(); i++) {
+                if (isSectionHead(i) && groupStart(i) != group) {
+                    jumpTo(i);
+                    return;
+                }
+            }
+            jumpTo(this.vis.size() - 1);
+            return;
+        }
+        // backward: the previous group, landing on its first section heading
+        int prevGroup = -1;
+        for (int i = group - 1; i >= 0; i--) {
+            if (isSectionHead(i)) {
+                prevGroup = groupStart(i);
+                break;
+            }
+        }
+        if (prevGroup < 0) {
+            jumpTo(0);
+            return;
+        }
+        for (int i = prevGroup; i < this.vis.size(); i++) {
+            if (isSectionHead(i)) {
                 jumpTo(i);
                 return;
             }
         }
-        jumpTo(dir > 0 ? this.vis.size() - 1 : 0);
+        jumpTo(0);
     }
 
     private void updateProgress(boolean z) {
@@ -847,6 +940,11 @@ public class ReaderActivity extends BaseActivity {
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (this.jumpSettling && this.list != null) {
+            // A key right after a jump: finish placing the heading now, then act on the key from there.
+            this.list.removeCallbacks(settleJump);
+            settleJump.run();
+        }
         if (this.autoRunning && (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
             stopAutoScroll();
             return true;
@@ -873,9 +971,11 @@ public class ReaderActivity extends BaseActivity {
                 section(-1);
                 return true;
             case KeyEvent.KEYCODE_8:
+            case KeyEvent.KEYCODE_PAGE_DOWN:
                 page(1);
                 return true;
             case KeyEvent.KEYCODE_2:
+            case KeyEvent.KEYCODE_PAGE_UP:
                 page(-1);
                 return true;
             case KeyEvent.KEYCODE_VOLUME_DOWN:
@@ -1007,6 +1107,7 @@ public class ReaderActivity extends BaseActivity {
             }
         });
         addHelpItem(newPopup);
+        rightKeyBack();
         newPopup.show(0);
     }
 
@@ -1032,7 +1133,7 @@ public class ReaderActivity extends BaseActivity {
         for (int i3 = 0; i3 < this.vis.size(); i3++) {
             final int pos = i3;
             Doc.Item item = this.d.items.get(this.vis.get(pos).intValue());
-            if (item.heading && item.level <= 2) {
+            if (item.heading && item.level <= 2 && !hiddenHallel(item)) {
                 newPopup.item(null, item.plain, item.level == 1 ? 14.0f : 12.5f, item.level == 1 ? 0 : 10, new Runnable() {
                     @Override
                     public void run() {
@@ -1053,6 +1154,8 @@ public class ReaderActivity extends BaseActivity {
                 }
             });
         }
+        // Choosing a section only moves the reader, so the right key says Back instead of Cancel.
+        rightKeyBack();
         newPopup.show(i2);
     }
 

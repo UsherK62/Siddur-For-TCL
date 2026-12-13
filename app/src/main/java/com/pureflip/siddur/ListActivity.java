@@ -67,10 +67,81 @@ public class ListActivity extends BaseActivity {
     }
 
     private View row(CharSequence charSequence, CharSequence charSequence2, float f) {
-        LinearLayout twoSide = twoSide(charSequence, charSequence2, f, this.pal.ink, this.pal.ink, Ui.plexSemi, Ui.plexSemi);
+        return row(charSequence, charSequence2, f, true);
+    }
+
+    private View row(CharSequence charSequence, CharSequence charSequence2, float f, boolean shrink) {
+        LinearLayout twoSide = shrink
+                ? twoSide(charSequence, charSequence2, f, this.pal.ink, this.pal.ink, Ui.plexSemi, Ui.plexSemi)
+                : twoSideFixed(charSequence, charSequence2, f);
         twoSide.setPadding(Ui.dp(this, 10.0f), 0, Ui.dp(this, 10.0f), 0);
         twoSide.setBackground(Ui.cardBg(this, this.pal, true));
         return twoSide;
+    }
+
+    /** Same as {@link #twoSide} but the English side never shrinks. */
+    private LinearLayout twoSideFixed(CharSequence left, CharSequence right, float f) {
+        LinearLayout ll = new LinearLayout(this);
+        ll.setOrientation(LinearLayout.HORIZONTAL);
+        ll.setGravity(Gravity.CENTER_VERTICAL);
+        if (left != null) {
+            TextView t = Ui.line(this, left, f, this.pal.ink, Ui.plexSemi);
+            Ui.latin(t);
+            ll.addView(t, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        } else {
+            ll.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1.0f));
+        }
+        if (right != null) {
+            TextView t2 = Ui.line(this, right, f, this.pal.ink, Ui.plexSemi);
+            Ui.hebrew(t2);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(left != null ? -2 : 0, -2, left != null ? 0.0f : 1.0f);
+            lp.leftMargin = Ui.dp(this, 6.0f);
+            if (left == null) {
+                ll.removeAllViews();
+            }
+            ll.addView(t2, lp);
+        }
+        return ll;
+    }
+
+    /**
+     * "Shema al Hamitah" / "קריאת שמע שעל המיטה" is the one Brachos row too wide for one line, so the
+     * English label used to shrink. Keep both labels at the row size and let the Hebrew label wrap instead.
+     */
+    private void fitBrachosRow(LinearLayout row, float sp) {
+        if (row.getChildCount() < 2 || !(row.getChildAt(0) instanceof TextView) || !(row.getChildAt(1) instanceof TextView)) {
+            return;
+        }
+        final TextView en = (TextView) row.getChildAt(0);
+        final TextView he = (TextView) row.getChildAt(1);
+        he.setSingleLine(false);
+        he.setMaxLines(2);
+        row.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                int avail = row.getWidth() - row.getPaddingLeft() - row.getPaddingRight();
+                if (avail <= 0) {
+                    return;
+                }
+                float den = en.getResources().getDisplayMetrics().scaledDensity;
+                android.text.TextPaint pe = new android.text.TextPaint(en.getPaint());
+                pe.setTextSize(sp * den);
+                android.text.TextPaint ph = new android.text.TextPaint(he.getPaint());
+                ph.setTextSize(sp * den);
+                float gap = Ui.dp(row.getContext(), 6.0f);
+                float need = pe.measureText(en.getText().toString()) + ph.measureText(he.getText().toString()) + gap;
+                if (Str.rtl(ListActivity.this.lang)) {
+                    return; // Hebrew UI shows the Hebrew label only; it fits on one line
+                }
+                if (need > avail - 1) {
+                    int w = (int) Math.ceil(avail - pe.measureText(en.getText().toString()) - gap - 1);
+                    if (w > 0 && he.getLayoutParams().width != w) {
+                        he.getLayoutParams().width = w;
+                        he.requestLayout();
+                    }
+                }
+            }
+        });
     }
 
     private View uiRow(String str, String str2) {
@@ -88,7 +159,12 @@ public class ListActivity extends BaseActivity {
                 setHeader(Str.rtl(this.lang) ? null : "Brachos", "ברכות");
                 for (int i = 0; i < Names.BRACHOS_DOC.length; i++) {
                     final int k = i;
-                    this.rl.addRow(row(Str.rtl(this.lang) ? null : Str.get("en", Names.BRACHOS_DOC[k]), Names.BRACHOS_HE[k], 12.5f), 28, new View.OnClickListener() {
+                    View br = row(Str.rtl(this.lang) ? null : Str.get("en", Names.BRACHOS_DOC[k]), Names.BRACHOS_HE[k], 12.5f,
+                            !"b_hamita".equals(Names.BRACHOS_DOC[k]));
+                    if ("b_hamita".equals(Names.BRACHOS_DOC[k]) && br instanceof LinearLayout) {
+                        fitBrachosRow((LinearLayout) br, 12.5f);
+                    }
+                    this.rl.addRow(br, "b_hamita".equals(Names.BRACHOS_DOC[k]) && !Str.rtl(this.lang) ? 40 : 28, new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
                             openDoc(Names.BRACHOS_DOC[k], Names.BRACHOS_HE[k], Str.get("en", Names.BRACHOS_DOC[k]));
@@ -97,9 +173,12 @@ public class ListActivity extends BaseActivity {
                 }
                 break;
             case "tehillim": {
-                setHeader(Str.rtl(this.lang) ? null : "Tehillim", "תהילים");
+                setHeader(Str.rtl(this.lang) ? null : "Tehillim", "תהלים");
                 final int dm = luach.hebrewDayOfMonth();
-                this.rl.addRow(uiRow(Str.get(this.lang, "todayTehillim"), "יום " + Ui.gem(dm)), 30, new View.OnClickListener() {
+                // Day of the month with its month (e.g. ג׳ טבת), so it doesn't read like a weekday.
+                String today = Ui.gem(dm) + " " + YahrzeitListActivity.monthName(
+                        luach.hebrewToday().getJewishMonth(), luach.hebrewToday().getJewishYear());
+                this.rl.addRow(uiRow(Str.get(this.lang, "todayTehillim"), today), 30, new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
                         openMonthDay(dm);
@@ -121,7 +200,7 @@ public class ListActivity extends BaseActivity {
                 break;
             }
             case "tehillim_month":
-                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byMonth"), Str.rtl(this.lang) ? Str.get(this.lang, "byMonth") : "תהילים");
+                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byMonth"), Str.rtl(this.lang) ? Str.get(this.lang, "byMonth") : "תהלים");
                 for (int i = 0; i < 30; i++) {
                     final int day = i + 1;
                     String range;
@@ -141,32 +220,32 @@ public class ListActivity extends BaseActivity {
                 focus = luach.hebrewDayOfMonth() - 1;
                 break;
             case "tehillim_week":
-                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byWeek"), Str.rtl(this.lang) ? Str.get(this.lang, "byWeek") : "תהילים");
+                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byWeek"), Str.rtl(this.lang) ? Str.get(this.lang, "byWeek") : "תהלים");
                 for (int i = 0; i < 7; i++) {
                     final int k2 = i;
                     this.rl.addRow(uiRow(Str.week(this.lang, k2), Names.WEEK_START[k2] + "–" + Names.WEEK_END[k2]), 27, new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
-                            openTehillim(Names.WEEK_START[k2], Names.WEEK_END[k2], 0, 0, "תהילים · " + Str.WEEK_HE[k2]);
+                            openTehillim(Names.WEEK_START[k2], Names.WEEK_END[k2], 0, 0, "תהלים · " + Str.WEEK_HE[k2]);
                         }
                     });
                 }
                 focus = luach.hebrewDow();
                 break;
             case "tehillim_perek":
-                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byPerek"), Str.rtl(this.lang) ? Str.get(this.lang, "byPerek") : "תהילים");
+                setHeader(Str.rtl(this.lang) ? null : Str.get("en", "byPerek"), Str.rtl(this.lang) ? Str.get(this.lang, "byPerek") : "תהלים");
                 for (int i = 1; i <= 150; i++) {
                     final int ch = i;
                     this.rl.addRow(row(String.valueOf(ch), "מזמור " + Ui.gem(ch), 13.5f), 26, new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
-                            openTehillim(ch, ch, 0, 0, "תהילים " + Ui.gem(ch));
+                            openTehillim(ch, ch, 0, 0, "תהלים " + Ui.gem(ch));
                         }
                     });
                 }
                 break;
             case "bookmarks": {
-                setHeader(Str.rtl(this.lang) ? null : "Bookmarks", "סימניות");
+                setHeader(Str.rtl(this.lang) ? null : "Bookmarks", "סימנים");
                 List<Prefs.Bookmark> list = this.prefs.bookmarks();
                 setMenuVisible(!list.isEmpty());
                 if (list.isEmpty()) {
@@ -181,7 +260,7 @@ public class ListActivity extends BaseActivity {
                     return;
                 }
                 for (final Prefs.Bookmark b : list) {
-                    this.rl.addRow(row(Str.rtl(this.lang) ? null : Names.docEn(b.doc), b.title, 13.0f), 28, new View.OnClickListener() {
+                    this.rl.addRow(row(Str.rtl(this.lang) ? null : Names.docEn(b.doc), Doc.gershayim(b.title), 13.0f), 28, new View.OnClickListener() {
                         @Override
                         public void onClick(View view) {
                             Intent intent = new Intent(ListActivity.this, ReaderActivity.class);
@@ -221,11 +300,11 @@ public class ListActivity extends BaseActivity {
     private void openMonthDay(int i) {
         int max = Math.max(1, Math.min(30, i)) - 1;
         if (i == 25) {
-            openTehillim(119, 119, 1, 96, "תהילים · יום " + Ui.gem(i));
+            openTehillim(119, 119, 1, 96, "תהלים · יום " + Ui.gem(i));
         } else if (i == 26) {
-            openTehillim(119, 119, 97, 176, "תהילים · יום " + Ui.gem(i));
+            openTehillim(119, 119, 97, 176, "תהלים · יום " + Ui.gem(i));
         } else {
-            openTehillim(Names.MONTH_START[max], Names.MONTH_END[max], 0, 0, "תהילים · יום " + Ui.gem(i));
+            openTehillim(Names.MONTH_START[max], Names.MONTH_END[max], 0, 0, "תהלים · יום " + Ui.gem(i));
         }
     }
 

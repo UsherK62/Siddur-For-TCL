@@ -64,18 +64,18 @@ final class Str {
         p("themesDark", "Dark", "כהה");
         p("themesLightColors", "Light colors", "צבעים בהירים");
         p("themesDarkColors", "Dark colors", "צבעים כהים");
-        p("menu", "Menu", "אפשרויות");
-        p("ok", "OK", "OK");
+        p("menu", "Menu", "תפריט");
+        p("ok", "OK", "אישור");
         p("back", "Back", "חזרה");
         p("pressAgainToExit", "Press again to exit", "לחץ שוב ליציאה");
         p("notSaid", "Not said today", "לא אומרים היום");
         p("sections", "Sections", "חלקי התפילה");
-        p("addBookmark", "Add bookmark", "הוסף סימניה");
-        p("bookmarkAdded", "Bookmark added", "נוספה סימניה");
-        p("deleteBookmark", "Delete bookmark", "מחק סימניה");
-        p("noBookmarks", "No bookmarks yet", "אין סימניות עדיין");
+        p("addBookmark", "Add bookmark", "הוסף סימן");
+        p("bookmarkAdded", "Bookmark added", "נוסף סימן");
+        p("deleteBookmark", "Delete bookmark", "מחק סימן");
+        p("noBookmarks", "No bookmarks yet", "אין סימנים עדיין");
         p("toStart", "Back to the start", "לתחילת התפילה");
-        p("todayTehillim", "Today's Tehillim", "תהילים של היום");
+        p("todayTehillim", "Today's Tehillim", "תהלים של היום");
         p("byMonth", "By day of month", "לפי ימי החודש");
         p("byWeek", "By day of week", "לפי ימי השבוע");
         p("byPerek", "By kapitel", "לפי פרק");
@@ -86,7 +86,7 @@ final class Str {
         p("version", "Version", "גרסה");
         p("b_netilas", "Netilas Yadayim", "");
         p("b_food", "Brachos on food", "");
-        p("b_achrona", "After-brachos", "");
+        p("b_achrona", "Brachos achronos", "");
         p("b_sights", "Sights and sounds", "");
         p("b_derech", "Tefillas Haderech", "");
         p("b_hamita", "Shema al Hamitah", "");
@@ -107,6 +107,7 @@ final class Str {
         p("year", "Year", "שנה");
         p("yearOptional", "Year (optional)", "שנה (אם יודעים)");
         p("unknownYear", "Unknown", "לא ידוע");
+        p("notSet", "Not set", "לא נבחר");
         p("save", "Save", "שמור");
         p("autoScroll", "Auto-scroll", "גלילה");
         p("edit", "Edit", "ערוך");
@@ -148,20 +149,21 @@ final class Str {
         p("help_nusach", "The wording of the tefillos.", "נוסח התפילות.");
         p("help_home", "Today's tefillos and zmanim, for your city.", "התפילות והזמנים של היום, לפי העיר.");
         p("help_reader", "The weekday tefillah, with the day's additions according to the luach.", "תפילת ימי החול, עם ההוספות של היום לפי הלוח.");
-        p("help_autoScroll", "4 slows the scroll, 6 speeds it up, and OK pauses or continues.", "4 מאיט את הגלילה, 6 מאיץ, ו-OK עוצר או ממשיך.");
+        p("help_autoScroll", "4 slows the scroll, 6 speeds it up, and OK pauses or continues.", "4 מאיט את הגלילה, 6 מאיץ, ואישור עוצר או ממשיך.");
         p("help_resume", "The siddur remembered where you were in this tefillah. Continue from there, or start from the beginning.", "הסידור זכר את המקום בתפילה. אפשר להמשיך משם, או להתחיל מההתחלה.");
-        p("help_tehillim", "Tehillim by day of the month, day of the week, or kapitel.", "תהילים לפי ימי החודש, ימי השבוע, או לפי פרק.");
+        p("help_tehillim", "Tehillim by day of the month, day of the week, or kapitel.", "תהלים לפי ימי החודש, ימי השבוע, או לפי פרק.");
         p("help_brachos", "Brachos and other short tefillos, outside of the three daily tefillos.", "ברכות ותפילות קצרות, מחוץ לשלוש התפילות.");
         p("help_bookmarks", "Places you saved while davening. Open one to continue from there.", "מקומות ששמרתם באמצע התפילה. אפשר לפתוח כדי להמשיך משם.");
         p("help_yahrzeits", "Yahrzeits you saved, by the Hebrew date, with a reminder on the day.", "יארצייטן ששמרתם, לפי התאריך העברי, עם תזכורת ביום.");
         p("help_yahrzeit", "A yahrzeit you saved, by the Hebrew date.", "יארצייט ששמרתם, לפי התאריך העברי.");
         p("help_yahrzeitEdit", "Name and the Hebrew date are needed. The other fields are optional.", "צריך שם ותאריך עברי. שאר הפרטים הם לפי הרצון.");
+        p("help_about", "The app version, what it contains, and where the texts and fonts come from.", "גרסת האפליקציה, מה יש בה, ומאיפה הנוסחאות והגופנים.");
         p("yahrzeitEdit", "Yahrzeit", "יארצייט");
         p("home", "Siddur", "סידור");
         p("reader", "Tefillah", "תפילה");
-        p("tehillim", "Tehillim", "תהילים");
+        p("tehillim", "Tehillim", "תהלים");
         p("brachos", "Brachos", "ברכות");
-        p("bookmarks", "Bookmarks", "סימניות");
+        p("bookmarks", "Bookmarks", "סימנים");
         p("help_yearOptional", "If you don't know the year, leave it as Unknown. The yahrzeit still comes up every year.", "אם אין יודעים את השנה, משאירים על לא ידוע. היארצייט עולה בכל שנה.");
         p("help_sayKaddish", "A note for yourself that you say Kaddish for this niftar.", "הערה לעצמכם שאומרים קדיש על הנפטר.");
         p("fullHelp", "Full help", "עזרה מלאה");
@@ -169,16 +171,16 @@ final class Str {
         p("helpSec_home", "Home", "דף ראשי");
         p("helpSec_reader", "Davening", "התפילה");
         p("helpSec_place", "Remember my place", "זכור את המקום");
-        p("helpSec_lists", "Tehillim and Brachos", "תהילים וברכות");
+        p("helpSec_lists", "Tehillim and Brachos", "תהלים וברכות");
         p("helpSec_reminders", "Reminders", "תזכורות");
         p("helpSec_yahrzeits", "Yahrzeits", "יארצייטן");
         p("helpSec_settings", "Settings", "הגדרות");
-        p("helpPage_nav", "Up and Down move from one item to the next. OK opens it, and Back goes back.", "למעלה ולמטה עוברים משורה לשורה. OK פותח, וחזרה חוזר אחורה.");
+        p("helpPage_nav", "Up and Down move from one item to the next. OK opens it, and Back goes back. In a tefillah, Left and Right jump between sections.", "למעלה ולמטה עוברים משורה לשורה. אישור פותח, וחזרה חוזר אחורה. בתפילה, שמאלה וימינה עוברים בין חלקי התפילה.");
         p("helpPage_home", "The Now card opens the tefillah for this time of day, by the zmanim of your city. Under it is the list of tefillos; which ones show is set in Home cards in Settings.", "כרטיס עכשיו פותח את התפילה של עכשיו, לפי הזמנים של העיר שלך. מתחתיו רשימת התפילות; בהגדרות, בכרטיסים, בוחרים מה יופיע.");
-        p("helpPage_reader", "The menu has sections, a bookmark, font size, back to the start, and auto-scroll. While it is scrolling, 4 slows it, 6 speeds it up, and OK pauses or continues; Up or Down stops it.", "בתפריט יש חלקי התפילה, סימניה, גודל אותיות, חזרה להתחלה, וגלילה. בזמן גלילה, 4 מאט, 6 מאיץ, ו-OK עוצר או ממשיך; למעלה או למטה מפסיק את הגלילה.");
+        p("helpPage_reader", "The menu has sections, a bookmark, font size, back to the start, and auto-scroll. While it is scrolling, 4 slows it, 6 speeds it up, and OK pauses or continues; Up or Down stops it.", "בתפריט יש חלקי התפילה, סימן, גודל אותיות, חזרה להתחלה, וגלילה. בזמן גלילה, 4 מאט, 6 מאיץ, ואישור עוצר או ממשיך; למעלה או למטה מפסיק את הגלילה.");
         p("helpPage_place", "If Remember my place is on, leaving in the middle of a tefillah lets the siddur ask when you come back whether to continue or start over. It only asks if it is still the same tefillah, and not too long after.", "אם «זכור את המקום» פועל, כשיוצאים באמצע תפילה הסידור שואל בחזרה אם להמשיך משם או להתחיל מההתחלה. הוא שואל רק אם זו עדיין אותה תפילה, ולא יותר מדי זמן אחרי.");
-        p("helpPage_lists", "Tehillim can be opened by day of the month, day of the week, or kapitel. Brachos are short tefillos outside of the three daily tefillos.", "תהילים אפשר לפתוח לפי יום בחודש, לפי יום בשבוע, או לפי פרק. ברכות הן תפילות קצרות מחוץ לשלוש התפילות.");
-        p("helpPage_reminders", "OK turns a reminder on or off. For Krias Shema, Mincha, Sefiras HaOmer and Kiddush Levana, the left key (Set time) picks how long before the zman; yahrzeit evening and morning have no Set time.", "OK מדליק או מכבה תזכורת. לקריאת שמע, מנחה, ספירת העומר וברכת הלבנה, הכפתור משמאל (קבע זמן) בוחר כמה זמן לפני הזמן; ליארצייט בערב ובבוקר אין קבע זמן.");
+        p("helpPage_lists", "Tehillim can be opened by day of the month, day of the week, or kapitel. Brachos are short tefillos outside of the three daily tefillos.", "תהלים אפשר לפתוח לפי יום בחודש, לפי יום בשבוע, או לפי פרק. ברכות הן תפילות קצרות מחוץ לשלוש התפילות.");
+        p("helpPage_reminders", "OK turns a reminder on or off. For Krias Shema, Mincha, Sefiras HaOmer and Kiddush Levana, the left key (Set time) picks how long before the zman; yahrzeit evening and morning have no Set time.", "אישור מדליק או מכבה תזכורת. לקריאת שמע, מנחה, ספירת העומר וברכת הלבנה, הכפתור משמאל (קבע זמן) בוחר כמה זמן לפני הזמן; ליארצייט בערב ובבוקר אין קבע זמן.");
         p("helpPage_yahrzeits", "When the list has items, the Menu adds, edits or deletes; when it is empty, Add is on the screen. Name and the Hebrew date are needed, and evening and morning reminders are in Reminders.", "כשיש פריטים, התפריט מוסיף, עורך או מוחק; כשהרשימה ריקה, הוספה היא על המסך. צריכים שם ותאריך עברי, ותזכורות לערב ולבוקר נמצאות בתזכורות.");
         p("helpPage_settings", "The left key, Help, explains the setting you are on.", "הכפתור משמאל, עזרה, מסביר את ההגדרה שעליה עומדים.");
 
@@ -216,7 +218,7 @@ final class Str {
 
     static String aboutBody(String str) {
         return idx(str) == 1
-                ? "סידור פיורפליפ. תפילות ימי החול, ברכת המזון, ברכות ותהילים, ללא אינטרנט.\n\nזוהי מהדורה דיגיטלית ואינה פסק הלכה. הנוסח עשוי להיות שונה מעט מהסידור המודפס שלכם."
+                ? "סידור פיורפליפ. תפילות ימי החול, ברכת המזון, ברכות ותהלים, ללא אינטרנט.\n\nזוהי מהדורה דיגיטלית ואינה פסק הלכה. הנוסח עשוי להיות שונה מעט מהסידור המודפס שלכם."
                 : "PureFlip Siddur. Weekday tefillos, Birkas Hamazon, brachos and Tehillim, fully offline.\n\nThis is a digital edition, not a posek. Wording may differ slightly from the printed siddur you use.";
     }
 }

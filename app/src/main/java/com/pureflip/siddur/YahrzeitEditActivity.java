@@ -82,7 +82,7 @@ public class YahrzeitEditActivity extends BaseActivity {
         }
         addField(card, Str.get(this.lang, "fatherName"), this.father);
 
-        this.relVal = valueLabel(Yahrzeit.relLabel(this.lang, this.relation));
+        this.relVal = valueLabel(relDisplay());
         addPicker(card, "relation", Str.get(this.lang, "relation"), this.relVal, new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -292,8 +292,15 @@ public class YahrzeitEditActivity extends BaseActivity {
         return YahrzeitListActivity.monthName(this.month, yearOrZero());
     }
 
+    /** Shows the chosen בן / בת; before a choice, the default בן (what the saved name uses anyway). */
     private String benLabel() {
-        return this.benBas == null ? "" : this.benBas;
+        return this.benBas == null || this.benBas.isEmpty() ? "בן" : this.benBas;
+    }
+
+    /** Shows the chosen relation; before a choice, "Not set" so the row reads as a choice. */
+    private String relDisplay() {
+        String s = Yahrzeit.relLabel(this.lang, this.relation);
+        return s == null || s.isEmpty() ? Str.get(this.lang, "notSet") : s;
     }
 
     private void pickBen() {
@@ -328,7 +335,7 @@ public class YahrzeitEditActivity extends BaseActivity {
                 @Override
                 public void run() {
                     relation = k;
-                    relVal.setText(Yahrzeit.relLabel(lang, k));
+                    relVal.setText(relDisplay());
                 }
             });
         }

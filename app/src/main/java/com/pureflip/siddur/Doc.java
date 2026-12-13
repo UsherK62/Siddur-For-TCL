@@ -87,6 +87,33 @@ final class Doc {
         this.sectionCount = Math.max(1, i + 1);
     }
 
+    /**
+     * Section names: an ASCII double quote between two Hebrew letters becomes gershayim (U+05F4),
+     * an ASCII apostrophe between two Hebrew letters becomes geresh (U+05F3). Anything else is kept.
+     */
+    static String gershayim(String s) {
+        if (s == null || (s.indexOf('"') < 0 && s.indexOf('\'') < 0)) {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            boolean between = i > 0 && i + 1 < s.length() && hebrew(s.charAt(i - 1)) && hebrew(s.charAt(i + 1));
+            if (between && c == '"') {
+                sb.append('\u05F4');
+            } else if (i > 0 && hebrew(s.charAt(i - 1)) && (i + 1 == s.length() || !hebrew(s.charAt(i + 1))) && c == '\'') {
+                sb.append('\u05F3');
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static boolean hebrew(char c) {
+        return c >= '\u05D0' && c <= '\u05EA';
+    }
+
     /** Inclusive-from, exclusive-to range of a heading whose cond contains {@code cond}, or null. */
     static int[] sectionRange(Doc d, String cond) {
         if (d == null || cond == null) {
@@ -287,7 +314,9 @@ final class Doc {
                         String[] split2 = split[2].isEmpty() ? null : split[2].split(",");
                         int parseInt = Integer.parseInt(split[1]);
                         String str2 = split[3];
-                        arrayList.add(new Item(true, parseInt, split2, str2, str2));
+                        // Display only: ASCII " / ' between Hebrew letters become ״ / ׳ (the text files are unchanged).
+                        String shown = gershayim(str2);
+                        arrayList.add(new Item(true, parseInt, split2, shown, shown));
                     } else if (split[0].equals("P") && split.length >= 3) {
                         Item pi = new Item(false, 0, split[1].isEmpty() ? null : split[1].split(","), html(split[2]), null);
                         String pt = split[2].trim();

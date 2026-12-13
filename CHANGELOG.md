@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.7
+
+Fixes from the 0.2.6 phone test:
+- Hebrew UI: the middle key says אישור, the Settings section names are Hebrew only, the Home date shows the Hebrew day name without 12/13, and the left key says תפריט.
+- While the Home menu, reader menu or Sections list is open, the left key is blank instead of showing a stale Menu.
+- The About title is "PureFlip Siddur" in English, and About has its own short help.
+- Yahrzeit Add: Ben / bas shows בן until chosen, Relation shows "Not set".
+- Hallel is not in the Sections list on days it isn't said. The "Not said today" note is on the same line as its heading, so it no longer sits over the next heading. Left and Right skip nested sections that start at the same place.
+- Section names show the proper ״ and ׳ instead of ASCII quotes (display only; the text files are unchanged).
+- Tehillim is spelled תהלים, and Bookmarks are סימנים in Hebrew.
+- Today's Tehillim shows the day of the month with its month (for example ג׳ טבת).
+- Page Down / Page Up page through a tefillah. Help says that Left and Right jump between sections. "After-brachos" is now "Brachos achronos". Shema al Hamitah is the same size as the other Brachos rows. The Home menu and reader menu say Back instead of Cancel.
+- Hebrew Help texts say אישור instead of OK. The Sections list says Back instead of Cancel.
+- After a jump to a section, the heading sits at the top of the screen, without a sliver of the paragraph before it.
+
 ## 0.2.6
 
 What's new:

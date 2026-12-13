@@ -137,7 +137,8 @@ public class HomeActivity extends BaseActivity {
         if ("en".equals(this.lang)) {
             return new String[]{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"}[zonedDateTime.getDayOfWeek().getValue() - 1] + ", " + new String[]{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}[zonedDateTime.getMonthValue() - 1] + " " + zonedDateTime.getDayOfMonth();
         }
-        return Str.week(this.lang, zonedDateTime.getDayOfWeek().getValue() % 7) + " " + zonedDateTime.getMonthValue() + "/" + zonedDateTime.getDayOfMonth();
+        // Hebrew UI: the Hebrew day name only (no numeric 12/13 form mixed into the Hebrew line).
+        return Str.week(this.lang, zonedDateTime.getDayOfWeek().getValue() % 7);
     }
 
     private TextView small(CharSequence charSequence, int i, boolean z, Typeface typeface) {
@@ -804,6 +805,7 @@ public class HomeActivity extends BaseActivity {
                 go(HelpActivity.class);
             }
         });
+        rightKeyBack();
         p.show(0);
     }
 
